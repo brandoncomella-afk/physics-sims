@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Lab Practical: Explosion, Find the Unknown Mass</title>
+<script>try{if(localStorage.getItem("apc-u4-explosion-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<meta name="description" content="AP Physics C lab practical: find a hidden mass from two distances and one known mass, without measuring a time or a velocity.">
+<style>
+:root{
+  color-scheme:light;
+  --desk:#dbe5ea; --deskline:rgba(31,95,134,.10);
+  --paper:#fbfcfa; --field:#ffffff; --ink:#18232d; --muted:#4f5f6b; --line:#bfccd3; --rule:#18232d;
+  --steel:#1f5f86; --steel-soft:#e4f0f7; --amber-fill:#f2a50c;
+  --ok:#17794a; --bad:#b3261e; --bad-soft:#fbe9e7; --warn-soft:#fff2dc; --hot:#d9501f;
+  --serif:"Iowan Old Style","Charter","Palatino Linotype",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --desk:#0b1319; --deskline:rgba(111,183,227,.08);
+  --paper:#111d26; --field:#16252f; --ink:#e8eef2; --muted:#9db0bc; --line:#2f4656; --rule:#e8eef2;
+  --steel:#74bbe6; --steel-soft:#16303f;
+  --ok:#4cc58a; --bad:#ff8a80; --bad-soft:#3a1d1b; --warn-soft:#35290f; --hot:#ff7a4d;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:64px}
+body{margin:0;background-color:var(--desk);
+  background-image:linear-gradient(var(--deskline) 1px,transparent 1px),linear-gradient(90deg,var(--deskline) 1px,transparent 1px);
+  background-size:28px 28px;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.55}
+p{margin:0}
+.bar{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:2px solid var(--rule);display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;justify-content:space-between;padding:8px 16px}
+.bar nav{display:flex;flex-wrap:wrap;gap:2px 16px}
+.bar a{color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem;padding:4px 0;border-bottom:2px solid transparent}
+.bar a:hover{border-bottom-color:var(--steel)}
+.barr{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#saved{font-size:.82rem;color:var(--muted)}
+.sheet{max-width:960px;margin:28px auto 80px;background:var(--paper);border:2px solid var(--rule);padding:26px clamp(14px,4vw,44px) 40px}
+h1{font-family:var(--serif);font-size:clamp(2rem,5.6vw,3.2rem);line-height:1.05;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+.ask{font-family:var(--serif);font-style:italic;font-size:1.25rem;line-height:1.35;margin:0 0 6px}
+.meta,.sub{color:var(--muted);font-size:.94rem}
+.idgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin:20px 0 24px}
+label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.92rem;min-width:0}
+input[type=text],input[type=date],textarea{font:inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+textarea{min-height:6.5rem;resize:vertical;line-height:1.5}
+input:disabled,textarea:disabled{opacity:1;background:transparent;color:var(--ink);-webkit-text-fill-color:var(--ink);border-style:dashed}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+.question{border:2px solid var(--rule);border-left-width:10px;padding:14px 18px;background:var(--steel-soft)}
+section{padding-top:32px;margin-top:36px;border-top:4px double var(--rule)}
+h2{font-family:var(--serif);font-size:clamp(1.5rem,4vw,2rem);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-family:var(--serif);font-size:1.15rem;margin:0 0 6px}
+.q{margin-top:24px;display:flex;flex-direction:column;gap:8px}
+.n{font-family:var(--serif);font-size:1.15rem;margin-right:6px;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rules{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--rule);margin:16px 0}
+.rules>div{padding:12px 16px}.rules>div+div{border-left:2px solid var(--rule);background:var(--bad-soft)}
+.rules ul{margin:0;padding-left:1.15em}
+.btn{font:inherit;font-weight:700;cursor:pointer;border-radius:6px;border:2px solid var(--steel);background:var(--steel);color:#fff;padding:8px 16px}
+:root[data-theme="dark"] .btn:not(.ghost){color:#06141d}
+.btn.ghost{background:transparent;color:var(--steel)}
+.btn.sm{padding:5px 12px;font-size:.9rem}
+.btn.big{font-size:1.05rem;padding:10px 22px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn[aria-pressed="true"]{background:var(--amber-fill);border-color:var(--rule);color:#18232d}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.pal{display:flex;flex-wrap:wrap;gap:4px}
+.pal button{font:600 .95rem var(--serif);min-width:34px;padding:3px 7px;border:1px solid var(--line);border-radius:5px;background:var(--steel-soft);color:var(--ink);cursor:pointer}
+.msg{font-size:.95rem;min-height:1.5em}
+.good{color:var(--ok)}.bad{color:var(--bad)}
+.note{border-left:6px solid var(--amber-fill);background:var(--warn-soft);padding:10px 14px;margin-top:14px;font-size:.95rem}
+.lock{border:2px dashed var(--rule);padding:26px 18px;text-align:center;margin-top:16px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.bench{border:2px solid var(--rule);background:var(--field);margin-top:16px}
+.bench svg{display:block;width:100%;height:auto}
+#track{touch-action:pan-y}
+.zooms{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--rule)}
+.zooms>div+div{border-left:2px solid var(--rule)}
+.zooms p{font-size:.86rem;font-weight:600;padding:6px 10px 0}
+.ctl{display:grid;grid-template-columns:1fr 1fr;border-top:2px solid var(--rule)}
+.ctl>div{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.ctl>div:last-child{border-left:2px solid var(--rule)}
+.ctl>.wide{grid-column:1/-1;border-left:0;border-bottom:2px solid var(--rule)}
+.disp{font:700 1.3rem var(--mono);background:#10201a;color:#8dffb4;padding:4px 12px;border-radius:5px;min-width:8.4em;text-align:right}
+.chk{display:inline-flex;gap:7px;align-items:center;font-weight:600;font-size:.94rem}
+.chk input{width:18px;height:18px;accent-color:var(--steel)}
+.t-face{fill:var(--steel-soft);stroke:var(--rule);stroke-width:2}
+.t-tick{stroke:var(--rule);stroke-width:1.2}
+.t-num{font:13px var(--mono);fill:var(--ink)}
+.t-cap{font:600 14px var(--sans);fill:var(--muted)}
+.t-ptr{stroke:var(--hot);stroke-width:2.5}
+.t-dash{stroke:var(--hot);stroke-width:1.5;stroke-dasharray:4 4}
+#pair{cursor:grab}#pair:focus-visible{outline:none}#pair:focus-visible .body{stroke:var(--hot);stroke-width:4}
+.tablewrap{overflow-x:auto;border:2px solid var(--rule);background:var(--field);margin-top:14px}
+table{border-collapse:collapse;width:100%;min-width:600px}
+th{font-family:var(--serif);text-align:left;padding:8px 10px;border-bottom:2px solid var(--rule);background:var(--steel-soft)}
+td{padding:5px 8px;border-bottom:1px solid var(--line)}
+td input{font-family:var(--mono)!important;font-variant-numeric:tabular-nums}
+.gax{display:grid;grid-template-columns:2.4fr 1fr 1fr;gap:10px;margin-top:10px}
+.graphwrap{border:2px solid var(--rule);background:var(--field);margin:12px auto 0;width:100%;max-width:720px}
+.graphwrap svg,.bench svg{user-select:none;-webkit-user-select:none}
+.graphwrap svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.readout{font-family:var(--mono);font-size:.88rem;color:var(--muted);padding:4px 10px;border-top:1px solid var(--line);min-height:2em}
+.g-m{stroke:var(--line);stroke-width:1}.g-M{stroke:var(--muted);stroke-width:1.2;opacity:.75}
+.g-axis{stroke:var(--rule);stroke-width:2.5;fill:none}
+.g-tick{font:14px var(--mono);fill:var(--ink)}
+.g-lab{font:600 17px var(--sans);fill:var(--ink)}
+.g-lab.ph{fill:var(--muted);font-style:italic;font-weight:400}
+.g-pt{fill:var(--steel);stroke:var(--field);stroke-width:2}
+.g-line{stroke:var(--hot);stroke-width:3}
+.g-h{fill:var(--field);stroke:var(--hot);stroke-width:4;cursor:grab;touch-action:none}
+.g-h:focus-visible{outline:none;stroke:var(--steel);stroke-width:7}
+.reveal{border:2px solid var(--rule);padding:16px 18px;margin-top:14px;background:var(--steel-soft);font-size:1.05rem}
+.reveal b{font-family:var(--mono);font-size:1.25rem}
+footer{margin-top:34px;padding-top:12px;border-top:2px solid var(--rule);font-size:.88rem;color:var(--muted)}
+@media (max-width:680px){.bar{position:static}.idgrid,.two,.zooms,.ctl{grid-template-columns:minmax(0,1fr)}.zooms>div+div,.ctl>div:last-child{border-left:0;border-top:2px solid var(--rule)}.gax{grid-template-columns:1fr 1fr}.gax>:first-child{grid-column:1/-1}}
+@media print{
+  body{background:#fff}.bar,.btn,.pal,.nofx,#turnin{display:none!important}
+  .sheet{border:0;margin:0;max-width:none;padding:0}
+  .q,.graphwrap,.tablewrap{break-inside:avoid}
+  .graphwrap{max-width:560px}
+  :root,:root[data-theme="dark"]{color-scheme:light;--paper:#fff;--field:#fff;--ink:#18232d;--muted:#4f5f6b;--line:#bfccd3;--rule:#18232d;--steel:#1f5f86;--steel-soft:#e4f0f7;--bad-soft:#fbe9e7;--warn-soft:#fff2dc;--hot:#d9501f}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <nav aria-label="Lab sections"><a href="#A">A Design</a><a href="#B">B Linearize</a><a href="#C">C Data</a><a href="#D">D Value</a><a href="#E">E Commit</a><a href="#turnin">Turn in</a></nav>
+  <span class="barr"><button class="btn sm ghost" id="themebtn" type="button">Dark mode</button><span id="saved" role="status">Autosaves in this browser</span></span>
+</div>
+
+<main class="sheet">
+<header>
+  <h1>Explosion: Find the Unknown Mass</h1>
+  <p class="ask">One cart is sealed. Find its mass without ever measuring a time or a velocity.</p>
+  <p class="meta">Lab practical, virtual version &nbsp;·&nbsp; AP Physics C: Mechanics &nbsp;·&nbsp; Unit 4, Topic 4.3 &nbsp;·&nbsp; Graded, individual work</p>
+  <div class="idgrid">
+    <label class="f">Name<input type="text" data-k="name" autocomplete="name"></label>
+    <label class="f">Date<input type="date" data-k="date"></label>
+    <label class="f">Period<input type="text" data-k="period" autocomplete="off"></label>
+  </div>
+  <div class="question"><b>The task.</b> Two carts sit on a track, held together by a compressed spring plunger, with a bumper at each end. Released, they explode apart. One cart's mass you may measure. The other is sealed in a box. Find the hidden mass.</div>
+  <div class="rules">
+    <div><h3>You may</h3><ul><li>Measure the known cart on the balance</li><li>Add known masses to the known cart</li><li>Measure any distance on the track</li></ul></div>
+    <div><h3>You may not</h3><ul><li>Put the sealed cart on the balance</li><li>Open the box</li><li>Use a timer, photogate, or video</li></ul></div>
+  </div>
+  <p><b>How it is graded.</b> Your written work is worth 15 points, scored exactly as an AP reader would. The accuracy of your final mass is worth up to 3 bonus points. A student who is off by 10% and diagnoses why will outscore a student who is close and cannot explain it.</p>
+  <p class="sub" style="margin-top:8px">Your sealed cart was packed just for you, so another student's number won't help. Work on one device in one browser: your lab is saved there.</p>
+</header>
+
+<section id="A">
+  <h2>Part A: Designing the measurement</h2>
+  <div class="q" data-pal><p><span class="n">1.</span><b>Derive it before you touch the carts.</b> Start from conservation of momentum for the explosion. Then use the fact that you will release the carts from a position where they strike their bumpers <b>at the same instant</b>. Show that the unknown mass follows from two distances and one known mass, and that time cancels.</p>
+    <textarea data-k="q1" data-ab aria-label="Question 1 derivation" style="min-height:11rem"></textarea></div>
+  <div class="q"><p><span class="n">2.</span>State precisely which quantities you will measure, and the instrument for each.</p>
+    <textarea data-k="q2" data-ab aria-label="Question 2"></textarea></div>
+  <div class="q"><p><span class="n">3.</span>Give one specific way to reduce the uncertainty in your result, and name the error it addresses. "Be careful" is not an answer.</p>
+    <textarea data-k="q3" data-ab aria-label="Question 3"></textarea></div>
+</section>
+
+<section id="B">
+  <h2>Part B: Linearizing</h2>
+  <p>A single release gives one value of the unknown mass. A graph of several releases gives a better one, and lets you see whether anything is systematically wrong.</p>
+  <div class="q" data-pal><p><span class="n">4.</span><b>Design the graph.</b> You can change the known cart's mass by adding standard masses to it. Using your Part A relationship, choose quantities to plot on each axis so the data falls on a <b>straight line</b>. Say why that pair is linear.</p>
+    <div class="two"><label class="f">Vertical axis<input type="text" data-k="q4y" data-ab></label><label class="f">Horizontal axis<input type="text" data-k="q4x" data-ab></label></div>
+    <label class="f">Why this pair gives a straight line<textarea data-k="q4w" data-ab></textarea></label></div>
+  <div class="q" data-pal><p><span class="n">5.</span>Write the relationship between the slope of that line and the unknown mass. Symbols only.</p>
+    <textarea data-k="q5" data-ab style="min-height:4rem" aria-label="Question 5"></textarea></div>
+  <div class="q" data-pal><p><span class="n">6.</span>Should your line pass through the origin? Answer from the algebra, and say what a non-zero intercept would tell you about the apparatus.</p>
+    <textarea data-k="q6" data-ab aria-label="Question 6"></textarea></div>
+</section>
+
+<section id="C">
+  <h2>Part C: Data and the graph</h2>
+  <p>Take at least <b>five runs</b>, changing the known mass each time. For each, adjust the release point until both carts reach their bumpers together, then record the two distances.</p>
+
+  <div class="lock nofx" id="lock">
+    <p><b>The bench opens when Parts A and B are written.</b><br><span id="lockmsg"></span></p>
+    <button class="btn big" id="open" type="button">Open the bench</button>
+  </div>
+
+  <div id="benchwrap" class="nofx" hidden>
+    <div class="note"><b>Before you take data:</b> nobody has leveled this track. Set a cart at rest and watch it. Then turn your sound on: you judge "at the same instant" by ear, as two bumper strikes heard as one.</div>
+    <div class="bench">
+      <svg id="track" viewBox="0 0 920 250" role="group" aria-label="Track with two carts between two bumpers and a ruler in centimeters"></svg>
+      <div class="zooms">
+        <div><p>Close-up: outer face of cart 1</p><svg id="z1" viewBox="0 0 440 112" role="img" aria-label="Close-up of the ruler at cart 1"></svg></div>
+        <div><p>Close-up: outer face of the sealed cart</p><svg id="z2" viewBox="0 0 440 112" role="img" aria-label="Close-up of the ruler at the sealed cart"></svg></div>
+      </div>
+      <div class="ctl" style="border-top:2px solid var(--rule)">
+        <div class="wide">
+          <h3>Release point</h3>
+          <div class="row">
+            <button class="btn sm ghost" data-nudge="-10" type="button">◀ 1 cm</button><button class="btn sm ghost" data-nudge="-1" type="button">◀ 1 mm</button>
+            <button class="btn sm ghost" data-nudge="1" type="button">1 mm ▶</button><button class="btn sm ghost" data-nudge="10" type="button">1 cm ▶</button>
+            <button class="btn" id="fire" type="button">Release the plunger</button>
+          </div>
+          <label class="chk"><input type="checkbox" id="txt"> I can't use sound here. Tell me in words what the strikes were like.</label>
+          <p class="msg" id="bmsg" role="status">Drag the carts, or use the buttons, to choose a release point.</p>
+        </div>
+        <div>
+          <h3>Cart 1 (known cart)</h3>
+          <div class="row" id="bars"></div>
+          <div class="row"><button class="btn sm ghost" id="weigh" type="button">Put cart 1 on the balance</button><span class="disp" id="bal" role="status">– – – kg</span></div>
+        </div>
+        <div>
+          <h3>Track level</h3>
+          <div class="row"><button class="btn sm ghost" id="rest" type="button">Set a cart at rest and watch</button></div>
+          <div class="row"><span class="sub">Screw under the right end:</span><button class="btn sm ghost" id="sdn" type="button">Lower a quarter turn</button><button class="btn sm ghost" id="sup" type="button">Raise a quarter turn</button></div>
+        </div>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:8px">The zero of the ruler is at the left bumper and the right bumper is at 140.0 cm. Each cart's outer face is what strikes its bumper. The bench keeps a log of your releases and turns it in with your lab.</p>
+  </div>
+
+  <div class="tablewrap"><table aria-label="Data table"><thead><tr><th>Run</th><th>m₁ (kg)</th><th>d₁ (m)</th><th>d₂ (m)</th><th>your x-value</th><th>your y-value</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="row nofx" style="margin-top:8px"><button class="btn sm ghost" id="addrow" type="button">Add a row</button><span class="sub">You calculate the x- and y-values. The graph plots what you type.</span></div>
+
+  <div class="q"><p><b>Plot it.</b> Label both axes with quantity and units. Choose the scale so the data fills the grid. Then place one straight best-fit line.</p>
+    <div class="gax"><label class="f">Vertical axis label (quantity and units)<input type="text" data-k="ly" data-lock></label><label class="f">from<input type="text" inputmode="decimal" data-k="y0" data-lock></label><label class="f">to<input type="text" inputmode="decimal" data-k="y1" data-lock></label></div>
+    <div class="gax"><label class="f">Horizontal axis label (quantity and units)<input type="text" data-k="lx" data-lock></label><label class="f">from<input type="text" inputmode="decimal" data-k="x0" data-lock></label><label class="f">to<input type="text" inputmode="decimal" data-k="x1" data-lock></label></div>
+    <div class="graphwrap"><svg id="graph" viewBox="0 0 700 680" role="group" aria-label="Your graph, 25 by 25 grid"></svg><div class="readout" id="readout">&nbsp;</div></div>
+    <div class="row nofx"><button class="btn sm ghost" id="mkline" type="button">Place a best-fit line</button><button class="btn sm ghost" id="rmline" type="button">Remove the line</button><span class="msg" id="gmsg" role="status"></span></div>
+  </div>
+</section>
+
+<section id="D">
+  <h2>Part D: Extracting the value</h2>
+  <div class="q"><p><span class="n">7.</span>Find the slope from two points read off the <b>line</b>, not two data points. Show the coordinates you used. <span class="sub nofx">(Point at the graph, or tap it, to read coordinates.)</span></p>
+    <textarea data-k="q7" data-lock aria-label="Question 7"></textarea></div>
+  <div class="q"><p><span class="n">8.</span>State the unknown mass, with units.</p>
+    <div class="two"><label class="f">Unknown mass m₂ =<input type="text" data-k="q8" data-lock></label><label class="f">From slope, because:<textarea data-k="q8w" data-lock style="min-height:4rem"></textarea></label></div></div>
+</section>
+
+<section id="E">
+  <h2>Part E: Commit, test, and account for it</h2>
+  <div class="question"><b>Commit before you are told anything.</b> Once you commit, Parts A–D and your data lock, and your committed value is stamped with the time. Only then do you see the true mass.</div>
+  <div class="row" style="margin-top:14px;align-items:end"><label class="f" style="max-width:15em">Committed m₂ (kg)<input type="text" inputmode="decimal" data-k="cm" data-lock></label><button class="btn" id="commit" type="button">Commit this value</button><button class="btn ghost" id="commitno" type="button" hidden>Not yet</button></div>
+  <p class="msg" id="cmsg" role="status" style="margin-top:8px"></p>
+  <div id="after" hidden>
+    <div class="reveal" id="reveal"></div>
+    <div class="q"><p><span class="n">9.</span>Compute the percent error. Show your work.</p><textarea data-k="q9" style="min-height:4.5rem" aria-label="Question 9"></textarea></div>
+    <div class="q"><p><span class="n">10.</span><b>Rank your explanations.</b> Give at least three reasons your value came out where it did, ranked most to least likely, each with <b>evidence from your own data</b>: a point off the line, a drifting intercept, a track that is not level. "Human error" earns nothing.</p>
+      <label class="f">Most likely<textarea data-k="q10a" style="min-height:4.5rem"></textarea></label>
+      <label class="f">Next<textarea data-k="q10b" style="min-height:4.5rem"></textarea></label>
+      <label class="f">Less likely<textarea data-k="q10c" style="min-height:4.5rem"></textarea></label>
+      <label class="f">Anything else (optional)<textarea data-k="q10d" style="min-height:3rem"></textarea></label></div>
+    <div class="q" data-pal><p><span class="n">11.</span><b>Functional dependence.</b> Without re-measuring: if the hidden mass were doubled, what happens to the release distance d₂? Give the factor and derive it from your relationship.</p><textarea data-k="q11" aria-label="Question 11" style="min-height:8rem"></textarea></div>
+    <div class="q"><p><span class="n">12.</span><b>Why this works at all.</b> You never measured a time or a speed, yet you found a mass. Explain in two or three sentences what makes that possible, and name the one experimental condition the whole method depends on.</p><textarea data-k="q12" aria-label="Question 12"></textarea></div>
+  </div>
+</section>
+
+<section id="turnin">
+  <h2>Turn it in</h2>
+  <p>Check your name and period at the top, then press <b>Submit to Mr. C</b>. That sends your written answers, data, line, and committed value. Your graph is a picture and doesn't go through Submit, so also press <b>Print or save as PDF</b> and turn that in too.</p>
+  <div class="row" style="margin-top:12px"><button class="btn big" id="submit" type="button">Submit to Mr. C</button><button class="btn ghost" id="submitno" type="button" hidden>Not yet</button><span class="msg" id="submitmsg" role="status"></span></div>
+  <div class="row" style="margin-top:12px"><button class="btn ghost" id="print" type="button">Print or save as PDF</button><button class="btn ghost" id="copy" type="button">Copy my lab</button><span class="msg" id="copymsg" role="status"></span></div>
+  <textarea id="copyfallback" hidden readonly style="min-height:160px;margin-top:8px" aria-label="Lab text to copy"></textarea>
+  <p class="sub" style="margin-top:22px">Sharing this computer? <button class="btn sm ghost" id="wipe" type="button">Erase and start over</button> <span id="wipemsg" role="status">You get a new sealed cart, and your lab shows that you restarted.</span></p>
+</section>
+<footer>Mr C's Science · AP Physics C: Mechanics · Unit 4 lab practical, virtual version</footer>
+</main>
+<noscript><p style="padding:20px;background:#fff;color:#000">This lab needs JavaScript. Turn it on in your browser and reload the page.</p></noscript>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id),STORE="apc-u4-explosion-v1";
+const fresh=c=>({v:{},n:6,seed:1+Math.floor(Math.random()*2147483000),carts:c,open:false,R:700,bars:[0,0,0],screw:0,txt:false,line:null,log:[],lvl:0,committed:null,submittedAt:null});
+let S=fresh(1);
+try{const o=JSON.parse(localStorage.getItem(STORE)||"null");if(o&&o.v&&o.seed)S=Object.assign(S,o)}catch(e){}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(S));$("saved").textContent="Autosaves in this browser"}catch(e){$("saved").textContent="Can't save in this browser. Use Copy my lab before you leave."}}
+save();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=s=>{s=String(s==null?"":s).trim().replace(",",".").replace(/−/g,"-");if(!s)return NaN;const n=Number(s);return isFinite(n)?n:NaN};
+const filled=k=>String(S.v[k]||"").trim()!=="";
+
+/* ---------- this student's apparatus, fixed by the seed ---------- */
+const rnd=i=>{let t=(S.seed+i*0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+const G=9.8,MU=0.0003,SPAN=1400,CART=100,ENERGY=0.12,STEP=0.05*Math.PI/180;   // lengths in mm
+const M2=()=>(300+Math.floor(rnd(1)*301))/1000;
+const BASE=()=>0.2+Math.round((rnd(2)-0.5)*80)/10000;
+const BARS=[50,100,200],barM=i=>BARS[i]/1000*(1+(rnd(3+i)-0.5)*0.012);
+const M1=()=>BASE()+S.bars.reduce((a,b,i)=>a+(b?barM(i):0),0);
+const TILT0=()=>(rnd(7)<0.5?-1:1)*(4+Math.floor(rnd(8)*5));   // quarter turns away from level
+const accel=()=>G*Math.sin((TILT0()+S.screw)*STEP); // size of g along the track, right end high = positive
+const slope=()=>-accel();                                      // raising the right end pulls carts left
+const d1=()=>(S.R-CART)/1000,d2=()=>(SPAN-S.R-CART)/1000;
+
+/* ---------- fields ---------- */
+function grow(t){if(t.tagName!=="TEXTAREA"||!t.offsetParent)return;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+4,t.offsetHeight)+"px"}
+function bind(root){root.querySelectorAll("[data-k]").forEach(el=>{const k=el.dataset.k;if(S.v[k]!=null)el.value=S.v[k];
+  el.addEventListener("input",()=>{S.v[k]=el.value;save();grow(el);if(/^(r\d|l[xy]|[xy][01]$)/.test(k)){if(/^[xy][01]$/.test(k))checkLine();drawGraph()}if("ab" in el.dataset)gate()})})}
+const PAL=["m₁","m₂","v₁","v₂","d₁","d₂","t","·","/","=","+","−","⇒","²","( )"];
+document.querySelectorAll("[data-pal]").forEach(q=>{const p=document.createElement("div");p.className="pal";p.setAttribute("aria-label","Insert a symbol");let last=null;
+  q.addEventListener("focusin",e=>{if(e.target.matches("textarea,input"))last=e.target});
+  PAL.forEach(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.addEventListener("mousedown",e=>e.preventDefault());
+    b.addEventListener("click",()=>{const t=last||q.querySelector("textarea");if(t.disabled)return;t.focus();const a=t.selectionStart,z=t.selectionEnd;
+      if(s==="( )"){const mid=t.value.slice(a,z);t.setRangeText("("+mid+")",a,z,"end");if(!mid)t.setSelectionRange(a+1,a+1)}else t.setRangeText(s,a,z,"end");
+      t.dispatchEvent(new Event("input",{bubbles:true}))});p.appendChild(b)});
+  q.insertBefore(p,q.children[1])});
+function buildRows(){$("rows").innerHTML=Array.from({length:S.n},(_,i)=>`<tr><td><b>${i+1}</b></td>`+[["m","m1 in kg"],["a","d1 in meters"],["b","d2 in meters"],["x","your x-value"],["y","your y-value"]].map(c=>`<td><input type="text" inputmode="decimal" data-lock data-k="r${i+1}${c[0]}" aria-label="Run ${i+1}, ${c[1]}"></td>`).join("")+"</tr>").join("");bind($("rows"));lockAll()}
+$("addrow").addEventListener("click",()=>{if(S.n<12){S.n++;save();buildRows()}});
+const runs=()=>Array.from({length:S.n},(_,i)=>i+1).filter(i=>["m","a","b","x","y"].every(c=>!isNaN(num(S.v["r"+i+c]))));
+const points=()=>Array.from({length:S.n},(_,i)=>({i:i+1,x:num(S.v["r"+(i+1)+"x"]),y:num(S.v["r"+(i+1)+"y"])})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+
+/* ---------- gate ---------- */
+const AB=[["q1","1",20],["q2","2",8],["q3","3",8],["q4y","4 (vertical axis)",1],["q4x","4 (horizontal axis)",1],["q4w","4 (why it is linear)",8],["q5","5",3],["q6","6",8]];
+function gate(){const miss=AB.filter(a=>String(S.v[a[0]]||"").trim().length<a[2]).map(a=>a[1]);
+  $("lock").hidden=S.open;$("benchwrap").hidden=!S.open;$("open").disabled=miss.length>0;
+  $("lockmsg").textContent=miss.length?"Still to write: question "+miss.join(", ")+".":"Everything is written. You can still edit it until you commit your answer."}
+$("open").addEventListener("click",()=>{S.open=true;save();gate();draw()});
+
+/* ---------- sound: both strikes are scheduled on the audio clock ---------- */
+let AC=null;
+function audio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){AC=null}return AC}
+function thunk(t,pan){const o=AC.createOscillator(),g=AC.createGain(),n=AC.createBufferSource(),ng=AC.createGain(),len=Math.floor(AC.sampleRate*.012),b=AC.createBuffer(1,len,AC.sampleRate),c=b.getChannelData(0);
+  for(let i=0;i<len;i++)c[i]=(Math.random()*2-1)*Math.exp(-i/(len/5));n.buffer=b;
+  o.frequency.setValueAtTime(720,t);o.frequency.exponentialRampToValueAtTime(260,t+.03);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.001);g.gain.exponentialRampToValueAtTime(.0001,t+.045);ng.gain.value=.4;
+  let out=AC.destination;if(AC.createStereoPanner){out=AC.createStereoPanner();out.pan.value=pan;out.connect(AC.destination)}
+  o.connect(g).connect(out);n.connect(ng).connect(out);o.start(t);o.stop(t+.06);n.start(t)}
+
+/* ---------- bench ---------- */
+const X0=40,PX=.6,YT=150;let st="ready",p1=null,p2=null,solo=null,hit=[0,0],raf=0;
+const X=mm=>X0+mm*PX;
+function cartSVG(left,known){const x=X(left),w=CART*PX;let s="";
+  if(known){let y=YT-42;S.bars.forEach((b,i)=>{if(b){const h=[7,11,17][i];y-=h;s+=`<rect x="${x+9}" y="${y}" width="${w-18}" height="${h-1.5}" rx="2" fill="#8b98a3" stroke="#18232d" stroke-width="1.2"/>`}});
+    s+=`<rect class="body" x="${x}" y="${YT-42}" width="${w}" height="30" rx="4" fill="#2f7fb0" stroke="#18232d" stroke-width="2"/><text x="${x+w/2}" y="${YT-21}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="system-ui">1</text>`}
+  else s+=`<rect class="body" x="${x}" y="${YT-68}" width="${w}" height="56" rx="3" fill="#f2a50c" stroke="#18232d" stroke-width="2"/><path d="M${x} ${YT-48}H${x+w}" stroke="#18232d" stroke-width="1.2" stroke-dasharray="3 3"/><text x="${x+w/2}" y="${YT-24}" text-anchor="middle" font-size="21" font-weight="700" fill="#18232d" font-family="system-ui">?</text>`;
+  return s+`<circle cx="${x+13}" cy="${YT-7}" r="6" fill="#18232d" stroke="#8b98a3" stroke-width="1.5"/><circle cx="${x+w-13}" cy="${YT-7}" r="6" fill="#18232d" stroke="#8b98a3" stroke-width="1.5"/>`}
+function bumper(x,side,on){const f=on?"#e8472b":"#70808c";return`<rect x="${side<0?x-18:x}" y="${YT-62}" width="18" height="64" rx="3" fill="${f}" stroke="var(--rule)" stroke-width="2"/>`}
+let pairFocus=false;
+function draw(){if(!S.open)return;const now=performance.now();
+  let s=`<rect x="${X0-18}" y="${YT}" width="${SPAN*PX+36}" height="9" fill="#70808c" stroke="var(--rule)" stroke-width="1.5"/>`;
+  s+=`<rect class="t-face" x="${X0}" y="${YT+14}" width="${SPAN*PX}" height="40"/>`;
+  for(let c=0;c<=140;c++){const h=c%10===0?18:c%5===0?13:7,x=X(c*10);s+=`<line class="t-tick" x1="${x}" x2="${x}" y1="${YT+14}" y2="${YT+14+h}"/>`;if(c%10===0)s+=`<text class="t-num" x="${x+(c===0?8:c===140?-13:0)}" y="${YT+47}" text-anchor="middle">${c}</text>`}
+  s+=`<text class="t-cap" x="${X0}" y="${YT+74}">ruler, cm</text>`;
+  s+=bumper(X0,-1,hit[0]>now)+bumper(X(SPAN),1,hit[1]>now);
+  if(solo!=null)s+=cartSVG(solo-CART/2,true);
+  else{const l=p1==null?S.R-CART:p1,r=p2==null?S.R:p2;
+    if(st==="ready")s+=`<line class="t-dash" x1="${X(l)}" x2="${X(l)}" y1="${YT-12}" y2="${YT+34}"/><line class="t-dash" x1="${X(r+CART)}" x2="${X(r+CART)}" y1="${YT-12}" y2="${YT+34}"/>`;
+    s+=`<g id="pair" ${st==="ready"?`tabindex="0" role="slider" aria-label="Release point of the two carts. Arrow keys move 1 millimeter, Shift plus arrow moves 1 centimeter." aria-valuemin="${CART+20}" aria-valuemax="${SPAN-CART-20}" aria-valuenow="${S.R}" aria-valuetext="Cart 1 outer face at ${(l/10).toFixed(1)} centimeters, sealed cart outer face at ${((r+CART)/10).toFixed(1)} centimeters"`:""}>${cartSVG(l,true)}${cartSVG(r,false)}</g>`}
+  $("track").innerHTML=s;if(pairFocus&&$("pair"))$("pair").focus({preventScroll:true});
+  zoom("z1",st==="ready"?S.R-CART:null);zoom("z2",st==="ready"?S.R+CART:null);
+  const busy=st==="run",c=!!S.committed;
+  $("fire").disabled=busy||c;$("fire").textContent=st==="done"?"Bring the carts back":"Release the plunger";
+  document.querySelectorAll("[data-nudge],#rest,#sup,#sdn,#weigh,#bars input").forEach(b=>b.disabled=busy||c)}
+function zoom(id,mm){const el=$(id);if(mm==null){el.innerHTML=`<text class="t-cap" x="220" y="62" text-anchor="middle">Bring the carts back to measure</text>`;return}
+  const sc=8;let s=`<rect class="t-face" x="-4" y="30" width="448" height="78"/>`;
+  for(let k=Math.max(0,mm-28);k<=Math.min(SPAN,mm+28);k++){const x=220+(k-mm)*sc,h=k%10===0?34:k%5===0?25:15;s+=`<line class="t-tick" x1="${x}" x2="${x}" y1="30" y2="${30+h}"/>`;if(k%10===0)s+=`<text class="t-num" x="${x}" y="${30+h+20}" text-anchor="middle" style="font-size:17px">${k/10}</text>`}
+  el.innerHTML=s+`<line class="t-ptr" x1="220" x2="220" y1="4" y2="62"/><text class="t-cap" x="${id==="z1"?228:212}" y="20" text-anchor="${id==="z1"?"start":"end"}">${id==="z1"?"cart 1":"sealed cart"}</text>`}
+const say=(t,c)=>{$("bmsg").className="msg "+(c||"");$("bmsg").textContent=t};
+function back(){cancelAnimationFrame(raf);st="ready";p1=p2=solo=null;hit=[0,0]}
+function move(R){if(st==="run"||S.committed)return;if(st==="done")back();S.R=Math.round(Math.min(SPAN-CART-20,Math.max(CART+20,R)));save();say("");draw()}
+document.querySelectorAll("[data-nudge]").forEach(b=>b.addEventListener("click",()=>move(S.R+ +b.dataset.nudge)));
+(function(){const t=$("track");let off=null;const px=e=>{const r=t.getBoundingClientRect();return((e.clientX-r.left)/r.width*920-X0)/PX};
+  t.addEventListener("pointerdown",e=>{if(st!=="ready"||S.committed||!e.target.closest("#pair"))return;off=px(e)-S.R;t.setPointerCapture(e.pointerId);e.preventDefault()});
+  t.addEventListener("pointermove",e=>{if(off!=null)move(px(e)-off)});
+  ["pointerup","pointercancel"].forEach(n=>t.addEventListener(n,()=>{off=null}));
+  t.addEventListener("keydown",e=>{if(e.target.id!=="pair")return;const s=e.shiftKey?10:1;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){pairFocus=true;move(S.R+(e.key==="ArrowLeft"?-s:s));e.preventDefault()}});
+  document.addEventListener("focusin",e=>{pairFocus=e.target.id==="pair"})})();
+/* arrival time for s = v t + a t²/2, or Infinity if the cart turns around first */
+function arrive(d,v,a){if(Math.abs(a)<1e-9)return d/v;const q=v*v+2*a*d;return q<0?Infinity:2*d/(v+Math.sqrt(q))}
+function gauss(){return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random())}
+function explode(){const m1=M1(),m2=M2(),v1=Math.sqrt(2*ENERGY*m2/(m1*(m1+m2))),v2=v1*m1/m2,g=slope(),f=MU*G;
+  return{v1,v2,a1:-g-f,a2:g-f,t1:arrive(d1(),v1,-g-f),t2:arrive(d2(),v2,g-f)}}
+$("fire").addEventListener("click",()=>{if(S.committed)return;if(st==="done"){back();say("");draw();return}if(st!=="ready")return;
+  const k=explode(),T1=k.t1,T2=k.t2+gauss()*.003,R=S.R,lead=.12;
+  const ac=audio();if(ac){const b=ac.currentTime+lead;if(isFinite(T1))thunk(b+T1,-.6);if(isFinite(T2))thunk(b+T2,.6)}
+  S.log.push([+M1().toFixed(4),+d1().toFixed(3),+d2().toFixed(3),isFinite(T1-T2)?Math.round((T1-T2)*1000):null,TILT0()+S.screw]);if(S.log.length>150)S.log.shift();S.rel=(S.rel||0)+1;save();
+  st="run";say("");const t0=performance.now()+lead*1000,end=Math.min(5,Math.max(isFinite(T1)?T1:5,isFinite(T2)?T2:5))+.35;
+  (function step(){const t=Math.max(0,(performance.now()-t0)/1000);
+    const at=(d,v,a,T)=>t>=T?d:Math.max(0,Math.min(d,v*t+a*t*t/2));
+    p1=R-CART-at(d1(),k.v1,k.a1,T1)*1000;p2=R+at(d2(),k.v2,k.a2,T2)*1000;
+    if(t>=T1&&!hit[0])hit[0]=performance.now()+220;if(t>=T2&&!hit[1])hit[1]=performance.now()+220;
+    if(t<end){draw();raf=requestAnimationFrame(step)}else{st="done";hit=[0,0];draw();
+      if(!isFinite(T1)||!isFinite(T2)||Math.max(T1,T2)>5)say("One cart never reached its bumper. What does that say about the track?","bad");
+      else if(S.txt){const g=T1-T2,a=Math.abs(g);say(a<.015?"The two strikes came as one.":`There were ${a<.05?"two strikes, very close together":"two separate strikes"}. The ${g<0?"left":"right"} one was first.`)}
+      else say("One strike or two? Bring the carts back, then adjust or record.")}})()});
+$("txt").checked=S.txt;$("txt").addEventListener("change",e=>{S.txt=e.target.checked;save()});
+
+$("bars").innerHTML=BARS.map((g,i)=>`<label class="chk"><input type="checkbox" data-bar="${i}" ${S.bars[i]?"checked":""}> ${g} g bar</label>`).join("");
+$("bars").addEventListener("change",e=>{S.bars[+e.target.dataset.bar]=e.target.checked?1:0;save();$("bal").textContent="– – – kg";if(st==="done")back();draw()});
+$("weigh").addEventListener("click",()=>{$("bal").textContent=M1().toFixed(4)+" kg"});
+
+function turn(n){if(S.committed)return;S.screw=Math.max(-20,Math.min(20,S.screw+n));save();if(st==="done")back();say(`You ${n>0?"raised":"lowered"} the right end a quarter turn.`);draw()}
+$("sup").addEventListener("click",()=>turn(1));$("sdn").addEventListener("click",()=>turn(-1));
+$("rest").addEventListener("click",()=>{if(st==="run")return;back();st="run";S.lvl++;save();say("The two carts are off the track. One cart is at rest in the middle. Watch it.");
+  const g=slope(),net=Math.abs(g)<=MU*G?0:g-Math.sign(g)*MU*G,t0=performance.now();
+  (function step(){const t=(performance.now()-t0)/1000,x=Math.max(CART/2,Math.min(SPAN-CART/2,SPAN/2+net*t*t/2*1000));solo=x;draw();
+    if(t<5&&x>CART/2&&x<SPAN-CART/2)raf=requestAnimationFrame(step);
+    else{const dx=x-SPAN/2;back();say(Math.abs(dx)<1?"The cart stayed put.":`The cart drifted to the ${dx>0?"right":"left"}${Math.abs(dx)<150?", slowly":""}.`);draw()}})()});
+
+/* ---------- graph ---------- */
+const GX=84,GY=20,GW=590,GN=25;let drag=null;
+const svg=$("graph");
+function range(){const a=num(S.v.x0),b=num(S.v.x1),c=num(S.v.y0),d=num(S.v.y1);return b>a&&d>c?{a,b,c,d}:null}
+const gx=(r,x)=>GX+(x-r.a)/(r.b-r.a)*GW,gy=(r,y)=>GY+GW-(y-r.c)/(r.d-r.c)*GW;
+const fmt=n=>{const s=Number(n.toPrecision(4));return String(Math.abs(s)<1e-12?0:s)};
+function checkLine(){const r=range(),l=S.line;if(!r||!l)return;const ok=(x,y)=>x>=r.a&&x<=r.b&&y>=r.c&&y<=r.d;if(!ok(l[0],l[1])||!ok(l[2],l[3])){S.line=null;save();$("gmsg").textContent="Your line was off the new scale, so it was removed. Place it again."}}
+function lineEq(){const l=S.line;if(!l||Math.abs(l[2]-l[0])<1e-9)return null;const m=(l[3]-l[1])/(l[2]-l[0]);return{m,b:l[1]-m*l[0]}}
+function drawGraph(){const r=range(),u=GW/GN;let s=`<defs><clipPath id="gc"><rect x="${GX}" y="${GY}" width="${GW}" height="${GW}"/></clipPath></defs>`;
+  for(let i=0;i<=GN;i++){const c=i%5?"g-m":"g-M";s+=`<line class="${c}" x1="${GX+i*u}" x2="${GX+i*u}" y1="${GY}" y2="${GY+GW}"/><line class="${c}" x1="${GX}" x2="${GX+GW}" y1="${GY+i*u}" y2="${GY+i*u}"/>`}
+  s+=`<path class="g-axis" d="M${GX} ${GY}V${GY+GW}H${GX+GW}"/>`;
+  if(r)for(let i=0;i<=5;i++){s+=`<text class="g-tick" x="${GX+i*5*u}" y="${GY+GW+19}" text-anchor="middle">${fmt(r.a+(r.b-r.a)*i/5)}</text><text class="g-tick" x="${GX-7}" y="${GY+GW-i*5*u+5}" text-anchor="end">${fmt(r.c+(r.d-r.c)*i/5)}</text>`}
+  const lab=(k,ph)=>[filled(k)?esc(S.v[k]):ph,filled(k)?"g-lab":"g-lab ph"],lx=lab("lx","horizontal axis label"),ly=lab("ly","vertical axis label");
+  s+=`<text class="${lx[1]}" x="${GX+GW/2}" y="${GY+GW+46}" text-anchor="middle">${lx[0]}</text><text class="${ly[1]}" transform="translate(20 ${GY+GW/2}) rotate(-90)" text-anchor="middle">${ly[0]}</text>`;
+  if(r){const l=S.line,e=lineEq();
+    if(l){const A=e?[r.a,e.m*r.a+e.b,r.b,e.m*r.b+e.b]:[l[0],r.c,l[0],r.d];s+=`<line class="g-line" clip-path="url(#gc)" x1="${gx(r,A[0])}" y1="${gy(r,A[1])}" x2="${gx(r,A[2])}" y2="${gy(r,A[3])}"/>`}
+    let off=0;points().forEach(p=>{if(p.x<r.a||p.x>r.b||p.y<r.c||p.y>r.d){off++;return}s+=`<circle class="g-pt" cx="${gx(r,p.x)}" cy="${gy(r,p.y)}" r="6.5"><title>Run ${p.i}</title></circle>`});
+    if(l&&!S.committed)[0,1].forEach(i=>{s+=`<circle class="g-h nofx" data-h="${i}" tabindex="0" role="button" aria-label="Line handle ${i+1}. Arrow keys move it." cx="${gx(r,l[2*i])}" cy="${gy(r,l[2*i+1])}" r="10"/>`});
+    if(off)s+=`<text class="g-lab" x="${GX+12}" y="${GY+24}" style="fill:var(--bad)">${off} point${off>1?"s are":" is"} off this scale</text>`}
+  else s+=`<text class="g-lab ph" x="${GX+GW/2}" y="${GY+GW/2}" text-anchor="middle">Set the scale on both axes to plot your points.</text>`;
+  const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.h:null;svg.innerHTML=s;if(f!=null){const h=svg.querySelector(`[data-h="${f}"]`);if(h)h.focus({preventScroll:true})}}
+function gpos(e){const b=svg.getBoundingClientRect(),r=range(),x=(e.clientX-b.left)/b.width*700,y=(e.clientY-b.top)/b.height*680;if(!r)return null;
+  return{x:r.a+(x-GX)/GW*(r.b-r.a),y:r.c+(GY+GW-y)/GW*(r.d-r.c),r,in:x>=GX&&x<=GX+GW&&y>=GY&&y<=GY+GW}}
+const s3=n=>Number(n.toPrecision(3)).toString();
+function setH(i,x,y){const r=range();S.line[2*i]=Math.min(r.b,Math.max(r.a,x));S.line[2*i+1]=Math.min(r.d,Math.max(r.c,y));save();drawGraph()}
+svg.addEventListener("pointerdown",e=>{const h=e.target.dataset.h;if(h!=null&&!S.committed){drag=+h;svg.setPointerCapture(e.pointerId);e.preventDefault()}});
+svg.addEventListener("pointermove",e=>{const p=gpos(e);if(!p)return;if(drag!=null){setH(drag,p.x,p.y);return}show(p)});
+svg.addEventListener("click",e=>{const p=gpos(e);if(p)show(p)});
+function show(p){$("readout").textContent=p.in?`reading: ( ${s3(p.x)} , ${s3(p.y)} )`:" "}
+["pointerup","pointercancel"].forEach(n=>svg.addEventListener(n,()=>{drag=null}));
+svg.addEventListener("keydown",e=>{const h=e.target.dataset.h;if(h==null||!S.line)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!d)return;e.preventDefault();const r=range();setH(+h,S.line[2*h]+d[0]*(r.b-r.a)/200,S.line[2*h+1]+d[1]*(r.d-r.c)/200)});
+$("mkline").addEventListener("click",()=>{const r=range();if(!r){$("gmsg").textContent="Set the scale on both axes first.";return}const X=f=>r.a+f*(r.b-r.a),Y=(r.c+r.d)/2;S.line=[X(.12),Y,X(.88),Y];save();$("gmsg").textContent="Drag the two round handles until the line fits your points.";drawGraph()});
+$("rmline").addEventListener("click",()=>{S.line=null;save();$("gmsg").textContent="";drawGraph()});
+
+/* ---------- commit ---------- */
+let armed=false;
+function disarm(){armed=false;$("commitno").hidden=true;$("commit").textContent="Commit this value"}
+$("commitno").addEventListener("click",()=>{disarm();$("cmsg").textContent=""});
+$("commit").addEventListener("click",()=>{const v=num(S.v.cm),m=$("cmsg");m.className="msg bad";
+  if(isNaN(v)||v<=0){m.textContent="Enter your mass as a number, in kilograms.";return}
+  if(runs().length<5){m.textContent=`You need at least five complete runs in your table first. You have ${runs().length}.`;return}
+  if(!S.line){m.textContent="Place your best-fit line first.";return}
+  if(!armed){const b=AB.concat([["ly","the vertical axis label"],["lx","the horizontal axis label"],["q7","7"],["q8","8"],["q8w","8 (because)"]]).filter(a=>!filled(a[0])).map(a=>a[1]);
+    armed=true;$("commitno").hidden=false;$("commit").textContent="Yes, lock it in";m.className="msg"+(b.length?" bad":"");m.textContent=`Commit ${v} kg? Parts A–D will lock.`+(b.length?` Still blank: ${b.join(", ")}.`:"")+(v>5?" That looks like grams; the unit here is kilograms.":"");return}
+  S.committed={v,at:new Date().toLocaleString([],{year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})};disarm();m.textContent="";if(st!=="ready")back();save();lockAll();draw();drawGraph()});
+document.querySelector('[data-k="cm"]').addEventListener("input",()=>{disarm();$("cmsg").textContent=""});
+function lockAll(){const c=S.committed;document.querySelectorAll("[data-ab],[data-lock]").forEach(e=>e.disabled=!!c);["addrow","mkline","rmline","commit"].forEach(i=>$(i).disabled=!!c);$("after").hidden=!c;
+  if(c){$("commit").textContent="Committed";$("reveal").innerHTML=`You committed <b>${esc(c.v)} kg</b> on ${esc(c.at)}.<br>The true mass of your sealed cart is <b>${M2().toFixed(3)} kg</b>.`;document.querySelectorAll("#after textarea").forEach(grow)}}
+
+/* ---------- report ---------- */
+const g=k=>filled(k)?String(S.v[k]).trim():"(blank)";
+function report(){const L=[],e=lineEq(),r=range(),c=S.committed;
+  L.push("LAB PRACTICAL (VIRTUAL) - Explosion: Find the Unknown Mass","AP Physics C: Mechanics, Unit 4",`Name: ${g("name")}   Period: ${g("period")}   Date: ${g("date")}`,"");
+  L.push("SUMMARY FOR SCORING");
+  if(c){L.push(`Committed m2: ${c.v} kg, on ${c.at}, before the reveal`,`True m2: ${M2().toFixed(3)} kg`,`Percent error: ${(Math.abs(c.v-M2())/M2()*100).toFixed(1)}%`)}else L.push("NOT COMMITTED. The true mass has not been shown to the student.");
+  if(S.carts>1)L.push(`Restarted with a new sealed cart: ${S.carts-1} time(s)`);
+  L.push("","PART A","1. Derivation:",g("q1"),"2. Quantities and instruments:",g("q2"),"3. Reducing uncertainty:",g("q3"),"");
+  L.push("PART B",`4. Vertical axis: ${g("q4y")}   Horizontal axis: ${g("q4x")}`,"   Why linear: "+g("q4w"),"5. Slope and the unknown mass: "+g("q5"),"6. Origin and intercept:",g("q6"),"");
+  L.push("PART C","Run | m1 (kg) | d1 (m) | d2 (m) | x | y");
+  for(let i=1;i<=S.n;i++)if(["m","a","b","x","y"].some(q=>filled("r"+i+q)))L.push([i].concat(["m","a","b","x","y"].map(q=>filled("r"+i+q)?S.v["r"+i+q].trim():"-")).join(" | "));
+  L.push(`Vertical axis label: ${g("ly")}   Scale: ${g("y0")} to ${g("y1")}`,`Horizontal axis label: ${g("lx")}   Scale: ${g("x0")} to ${g("x1")}`);
+  const P=points();if(r&&P.length){const X=P.map(p=>p.x),Y=P.map(p=>p.y),f=(a,lo,hi)=>Math.round((Math.max(...a)-Math.min(...a))/(hi-lo)*100);L.push(`Points plotted: ${P.length}. Data spans ${f(X,r.a,r.b)}% of the horizontal scale and ${f(Y,r.c,r.d)}% of the vertical scale.`)}
+  L.push(e?`Line the student placed: slope ${fmt(e.m)}, intercept ${fmt(e.b)}`:"No best-fit line placed.","");
+  L.push("PART D","7. Slope from two points on the line:",g("q7"),`8. m2 = ${g("q8")}`,"   Because: "+g("q8w"),"");
+  L.push("PART E","9. Percent error:",g("q9"),"10. Ranked explanations:","   Most likely: "+g("q10a"),"   Next: "+g("q10b"),"   Less likely: "+g("q10c"));if(filled("q10d"))L.push("   Also: "+g("q10d"));
+  L.push("11. Doubling the hidden mass:",g("q11"),"12. Why this works:",g("q12"),"");
+  const tl=TILT0()+S.screw;L.push("BENCH LOG (recorded by the page)",`Releases: ${S.rel||0}   Level tests: ${S.lvl}   Track at the end: ${tl===0?"level":Math.abs(tl)+" quarter turn(s) off level, right end "+(tl>0?"high":"low")}`);
+  if(S.log.length){L.push("Last release at each known mass: m1 (kg) | d1 (m) | d2 (m) | cart 1 strike minus cart 2 strike (ms) | quarter turns off level");const last=new Map();S.log.forEach(a=>{last.delete(a[0]);last.set(a[0],a)});last.forEach(a=>L.push(a.map(q=>q==null?"no strike":q).join(" | ")))}
+  return L.join("\n")}
+
+$("print").addEventListener("click",()=>{document.querySelectorAll("textarea").forEach(grow);window.print()});
+$("copy").addEventListener("click",()=>{const txt=report(),fb=$("copyfallback"),fall=()=>{fb.hidden=false;fb.value=txt;fb.focus();fb.select();$("copymsg").textContent="Press Ctrl+C (or Cmd+C) to copy, then paste it into the assignment."};
+  try{navigator.clipboard.writeText(txt).then(()=>{fb.hidden=true;$("copymsg").textContent="Copied. Paste it into the assignment."},fall)}catch(e){fall()}});
+
+/* ---------- submit (same Apps Script endpoint as Unit 4 Lab 1) ---------- */
+const SUBMIT_URL="https://script.google.com/macros/s/AKfycbz9Z4ngptZkunZvRU5gY5RaD-vuHMa00WJuPgpnFxxC0CsHw0-J8m03cPp7HlTtQM_c/exec";
+(function(){const btn=$("submit"),no=$("submitno"),msg=$("submitmsg");let arm=false;
+  if(S.submittedAt)msg.textContent=`Last submitted ${S.submittedAt}. You can submit again if you change anything.`;
+  const reset=()=>{arm=false;no.hidden=true;btn.disabled=false;btn.textContent="Submit to Mr. C"};
+  no.addEventListener("click",()=>{reset();msg.textContent=""});
+  btn.addEventListener("click",async()=>{const name=(S.v.name||"").trim(),period=(S.v.period||"").trim();
+    if(!name||!period){msg.className="msg bad";msg.textContent="Fill in your name and period at the top first.";return}
+    msg.className="msg";
+    if(!arm){arm=true;no.hidden=false;btn.textContent="Yes, submit";msg.textContent=!S.committed?"You haven't committed a mass yet, so Part E isn't done. Submit anyway?":S.submittedAt?"You already submitted once. Send a new version?":"Ready to send your lab to Mr. C?";return}
+    no.hidden=true;btn.disabled=true;btn.textContent="Sending…";msg.textContent="";
+    const body=JSON.stringify({name,period,report:report(),lab:"AP Physics C Unit 4 Practical - Explosion Unknown Mass"});
+    const opt={method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body};
+    const done=t=>{S.submittedAt=new Date().toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});save();reset();msg.className="msg good";msg.textContent=t};
+    const fail=t=>{reset();msg.className="msg bad";msg.textContent=t};
+    let j=null;try{j=await(await fetch(SUBMIT_URL,opt)).json()}catch(e){}
+    if(j){if(j.ok)done("Submitted. Now save your PDF so Mr. C can see your graph.");else fail("It didn't go through. Try again, or use Copy my lab.")}
+    else fail("Couldn't confirm that it arrived. Check your internet and try again, or use Copy my lab.")})})();
+
+/* ---------- start over ---------- */
+(function(){let a=false;$("wipe").addEventListener("click",()=>{if(!a){a=true;$("wipe").textContent="Yes, erase everything";$("wipemsg").textContent="This deletes every answer on this page. It can't be undone.";return}S=fresh(S.carts+1);save();location.reload()})})();
+
+/* ---------- theme ---------- */
+(function(){const root=document.documentElement,b=$("themebtn"),sync=()=>{b.textContent=root.getAttribute("data-theme")==="dark"?"Light mode":"Dark mode"};
+  b.addEventListener("click",()=>{const d=root.getAttribute("data-theme")!=="dark";if(d)root.setAttribute("data-theme","dark");else root.removeAttribute("data-theme");try{localStorage.setItem("apc-u4-explosion-theme",d?"dark":"light")}catch(e){}sync()});sync()})();
+
+bind(document.body);buildRows();gate();lockAll();draw();drawGraph();document.querySelectorAll("textarea").forEach(grow);
+})();
+</script>
+</body>
+</html>
