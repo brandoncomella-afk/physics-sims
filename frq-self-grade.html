@@ -138,14 +138,14 @@
 <div id="signin">
   <div class="card">
     <h2 id="siTitle">Grade the FRQ</h2>
-    <p>First you'll practice on a few exams from another class and see how your scoring compares with Mr. C's. Then you'll grade your own answers.</p>
+    <p id="siIntro">First you'll practice on a few exams from another class and see how your scoring compares with Mr. C's. Then you'll grade your own answers.</p>
     <div id="step1">
       <label class="f" for="classCode">Class code</label>
       <input id="classCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="XXXXXX">
       <div class="row"><button class="primary" id="go1">Next</button></div>
     </div>
     <div id="step2">
-      <label class="f" for="stuNum">Your student number</label>
+      <label class="f" for="stuNum" id="stuNumLabel">Your student number</label>
       <input id="stuNum" inputmode="numeric" autocomplete="off" placeholder="e.g. 23">
       <label class="f" for="stuName">Your name</label>
       <select id="stuName"><option value="">Choose your name…</option></select>
@@ -182,7 +182,9 @@ const store = {
 };
 
 let DATA = null, CLASS = null, ME = null, ST = null, VIEW = null, zoom = 1;
-let PEER = { on: false, count: 0 }, pollT = null;   // classmate grading, switched on from the sheet's Settings tab
+let PEER = { on: false, count: 0 }, pollT = null;
+// "peer-first" tests (Unit 4 on): no practice exams; for each question, grade the classmates' papers, then your own.
+const PF = () => DATA?.flow === "peer-first";   // classmate grading, switched on from the sheet's Settings tab
 const pageUrls = new Map();
 
 // ---------- crypto: same as make_calibration.mjs ----------
@@ -218,6 +220,8 @@ async function loadData() {
   $("#hTitle").textContent = DATA.title + " · Self-Grade";
   $("#siTitle").textContent = "Grade the " + DATA.title;
   document.title = DATA.title + " Self-Grade";
+  if (DATA.idLabel) { $("#stuNumLabel").textContent = "Your " + DATA.idLabel; $("#stuNum").placeholder = "e.g. 1234567"; }
+  if (PF()) $("#siIntro").textContent = `For each question you'll grade ${DATA.peerCount || 3} classmates' answers first (names hidden), then your own.`;
   return DATA;
 }
 async function step1() {
@@ -239,7 +243,7 @@ async function step1() {
 async function step2() {
   const num = $("#stuNum").value.trim().replace(/^#/, ""), name = $("#stuName").value;
   $("#siMsg").textContent = "";
-  if (!/^\d+$/.test(num)) { $("#siMsg").textContent = "Type your student number (just the number)."; return; }
+  if (!/^\d+$/.test(num)) { $("#siMsg").textContent = `Type your ${DATA.idLabel || "student number"} (just the number).`; return; }
   if (!name) { $("#siMsg").textContent = "Choose your name."; return; }
   $("#go2").disabled = true; $("#go2").textContent = "Opening…";
   try {
@@ -272,6 +276,11 @@ const diffOf = (qid, label) => Math.abs(ST[qid].cal[label].pts.length - mrcTotal
 // Steps for one question: Exams A, B, C; D and E only if C was 3+ off; "See Mr. C" if E was still 3+ off; then their own.
 function stepsFor(qid) {
   const s = ST[qid], out = [];
+  if (PF()) {
+    (ME.peer || []).forEach((_, i) => out.push({ q: qid, kind: "peer", label: "P" + (i + 1) }));
+    out.push({ q: qid, kind: "own" });
+    return { out, maybeExtra: false };
+  }
   for (const l of ["A", "B", "C"]) out.push({ q: qid, kind: "cal", label: l });
   const extra = !!s.cal.C && diffOf(qid, "C") >= OFF_BY;
   if (extra) for (const l of ["D", "E"]) out.push({ q: qid, kind: "cal", label: l });
@@ -290,7 +299,7 @@ const mainDone = () => DATA.questions.every(q => ST[q.id].own);
 // Classmates' papers come after both of their own questions, and only while Mr. C has them turned on.
 function peerSteps() {
   const papers = (ME.peer || []).length;
-  if (!papers || !mainDone()) return [];
+  if (PF() || !papers || !mainDone()) return [];
   const n = PEER.on ? Math.min(PEER.count, papers) : 0, out = [];
   for (let i = 1; i <= papers; i++) for (const q of DATA.questions) {
     const st = { q: q.id, kind: "peer", label: "P" + i };
@@ -439,7 +448,9 @@ function renderGrade(q, st) {
   const picked = new Set(store.get(draftKey, sessionStorage) || []);
   const intro = isCal
     ? "This answer is from a student in another class. Check every point the work earns, using the criteria below. After you lock in, you'll see how your scoring compares with Mr. C's."
-    : isPeer ? "This is a classmate's answer. Grade it carefully, the same way you graded the practice exams. Mr. C will compare your scoring with his."
+    : isPeer ? (PF() ? "This is a classmate's answer (the name is hidden). Check every point the work actually earns, using the criteria below. Three other students grade this same paper, and Mr. C will compare everyone's scoring."
+      : "This is a classmate's answer. Grade it carefully, the same way you graded the practice exams. Mr. C will compare your scoring with his.")
+    : PF() ? "Now grade your own answer the same way you graded your classmates': check only the points your work actually shows. Three classmates are grading it too, and Mr. C will compare."
     : "Grade your own answer the same way you graded the practice exams: check only the points your work actually shows. Mr. C will compare your scores with his.";
   $("#main").innerHTML = `
     <h2 class="title">${esc(title)}</h2>
@@ -573,11 +584,11 @@ function renderFinished() {
   const waiting = DATA.sheet && queue().length;
   $("#main").innerHTML = `
     <h2 class="title">All done</h2>
-    <div class="banner good">You've finished the practice grading and graded your own ${DATA.questions.map(q => esc(q.id)).join(" and ")}. ${waiting ? "Keep this page open until it says “All results sent” at the top." : "Your results have gone to Mr. C."}</div>
+    <div class="banner good">${PF() ? `You've graded ${(ME.peer || []).length} classmates' papers and your own` : "You've finished the practice grading and graded your own"} ${DATA.questions.map(q => esc(q.id)).join(" and ")}. ${waiting ? "Keep this page open until it says “All results sent” at the top." : "Your results have gone to Mr. C."}</div>
     <div class="intro">Your self-scores: ${DATA.questions.map(q => `${esc(q.id)} ${ST[q.id].own.pts.length}/${q.total}`).join(" · ")}. Click any step above to look back at it.</div>
-    ${DATA.sheet && (ME.peer || []).length && !peerSteps().length ? `<div class="intro">If Mr. C turns on classmate grading, it will show up here on its own.</div>` : ""}`;
+    ${!PF() && DATA.sheet && (ME.peer || []).length && !peerSteps().length ? `<div class="intro">If Mr. C turns on classmate grading, it will show up here on its own.</div>` : ""}`;
   // Check every 20 s whether Mr. C has turned on (more) classmate grading.
-  if (DATA.sheet && (ME.peer || []).length) pollT = setTimeout(async () => { const before = allSteps().length; await pullProgress(); if (allSteps().length !== before) { VIEW = null; render(); } else renderFinished(); }, 20000);
+  if (!PF() && DATA.sheet && (ME.peer || []).length) pollT = setTimeout(async () => { const before = allSteps().length; await pullProgress(); if (allSteps().length !== before) { VIEW = null; render(); } else renderFinished(); }, 20000);
 }
 
 // ---------- wiring ----------
