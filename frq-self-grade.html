@@ -67,6 +67,11 @@
   #paperPane .tools { position: sticky; top: 0; display: flex; gap: 6px; padding: 6px; background: rgba(40,42,46,.9); z-index: 2; }
   #paperPane .tools button { padding: 4px 10px; font-size: 13px; background: #3a3d42; color: #fff; border-color: #555; }
   #paperPane .tools span { color: #ddd; font-size: 13px; align-self: center; margin-left: 6px; }
+  #paperPane .tools .sep { width: 1px; background: #666; margin: 0 4px; }
+  #paperPane .tools button.on { background: #fff; color: #1c1e21; border-color: #fff; font-weight: 600; }
+  #paperPane .tools .vbtn { display: none; }
+  #paperPane.has-guide .tools .vbtn { display: inline-block; }
+  #paperPane.guide #pages img { outline: 3px solid #f5c542; }
   #pages { padding: 8px; }
   #pages img { display: block; width: 100%; max-width: none; margin: 0 auto 8px; background: #fff; }
   #pages .loading { color: #eee; padding: 30px; text-align: center; font-size: 14px; }
@@ -91,6 +96,11 @@
   .pt.on .cb { background: var(--good); border-color: var(--good); color: #fff; }
   .pt .txt { font-size: 14px; line-height: 1.45; padding-top: 4px; }
   .pid { font-weight: 700; margin-right: 6px; }
+  .pt .short { font-weight: 600; }
+  .pt details.more { margin-top: 2px; }
+  .pt details.more summary { display: inline; font-size: 12px; color: var(--accent); cursor: pointer; list-style: none; }
+  .pt details.more summary::-webkit-details-marker { display: none; }
+  .pt details.more .full { font-size: 13px; color: var(--dim); margin-top: 3px; line-height: 1.45; }
   .total { display: flex; align-items: center; gap: 12px; padding: 12px 14px; font-size: 15px; background: var(--soft); }
   .total b { font-size: 18px; }
   textarea { font: inherit; font-size: 14px; width: 100%; min-height: 60px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
@@ -159,7 +169,7 @@
   <div id="steps"></div>
   <div id="layout">
     <div id="paperPane">
-      <div class="tools"><button data-z="1">Fit</button><button data-z="1.5">150%</button><button data-z="2.2">220%</button><span id="paperLabel"></span></div>
+      <div class="tools"><button class="vbtn on" id="vWork" title="Shortcut: G">Student work</button><button class="vbtn" id="vGuide" title="Shortcut: G">Scoring guide</button><span class="vbtn sep"></span><button data-z="1">Fit</button><button data-z="1.5">150%</button><button data-z="2.2">220%</button><span id="paperLabel"></span></div>
       <div id="pages"></div>
     </div>
     <div id="main"></div>
@@ -209,6 +219,8 @@ async function pageUrl(p) {
   pageUrls.set(p.f, u);
   return u;
 }
+// The class bundle (unlocked by the class code) can carry the rubric and the scoring-guide pages, so neither is public.
+function useClass(c, code) { CLASS = { ...c, code }; if (c.questions) DATA.questions = c.questions; }
 const normCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 // ---------- sign in: class code, then student number + name ----------
@@ -233,7 +245,7 @@ async function step1() {
     await loadData();
     const c = await unseal("C" + code, DATA.classes);
     if (!c) { $("#siMsg").textContent = "That class code didn't work. Check it and try again."; return; }
-    CLASS = { ...c, code };
+    useClass(c, code);
     $("#stuName").innerHTML = '<option value="">Choose your name…</option>' + c.roster.map(n => `<option>${esc(n)}</option>`).join("");
     $("#step1").style.display = "none"; $("#step2").style.display = "block";
     $("#stuNum").focus();
@@ -404,8 +416,22 @@ function renderSteps(cur, view) {
   $("#steps").querySelectorAll(".chip.done, .chip.off, .chip.now").forEach(el => el.onclick = () => { VIEW = JSON.parse(el.dataset.step); render(); });
 }
 
-async function showPaper(pages, label) {
+// The left pane flips between the paper being graded and the full scoring guide for that question.
+const PANE = { work: null, guide: null, label: "", mode: "work", scroll: { work: 0, guide: 0 } };
+function showPaper(pages, label, guide) {
+  const same = PANE.work === pages;
+  PANE.work = pages; PANE.label = label; PANE.guide = guide && guide.length ? guide : null;
+  if (!same) { PANE.mode = "work"; PANE.scroll = { work: 0, guide: 0 }; }
+  if (!PANE.guide) PANE.mode = "work";
+  $("#paperPane").classList.toggle("has-guide", !!PANE.guide);
+  return drawPane();
+}
+async function drawPane() {
   document.body.classList.add("with-paper");
+  const guide = PANE.mode === "guide", pages = guide ? PANE.guide : PANE.work;
+  $("#paperPane").classList.toggle("guide", guide);
+  $("#vWork").classList.toggle("on", !guide); $("#vGuide").classList.toggle("on", guide);
+  const label = guide ? "Scoring guide · " + PANE.label.split(" · ")[0] : PANE.label;
   $("#paperLabel").textContent = label;
   const box = $("#pages");
   const n = (showPaper.n = (showPaper.n || 0) + 1);
@@ -415,10 +441,15 @@ async function showPaper(pages, label) {
     if (n !== showPaper.n) return;
     box.innerHTML = urls.map((u, i) => `<img src="${u}" alt="${esc(label)}, page ${i + 1}">`).join("");
     applyZoom();
-    $("#paperPane").scrollTop = 0;
+    $("#paperPane").scrollTop = PANE.scroll[PANE.mode] || 0;
   } catch { if (n === showPaper.n) box.innerHTML = "<div class=\"loading\">The pages didn't load. Check your connection and reload.</div>"; }
 }
-function hidePaper() { showPaper.n = (showPaper.n || 0) + 1; document.body.classList.remove("with-paper"); $("#pages").innerHTML = ""; }
+function flipPane(mode) {
+  if (!PANE.guide || !PANE.work || mode === PANE.mode) return;
+  PANE.scroll[PANE.mode] = $("#paperPane").scrollTop;
+  PANE.mode = mode; drawPane();
+}
+function hidePaper() { PANE.work = null; showPaper.n = (showPaper.n || 0) + 1; document.body.classList.remove("with-paper"); $("#pages").innerHTML = ""; }
 function applyZoom() { $("#pages").querySelectorAll("img").forEach(i => i.style.width = (zoom * 100) + "%"); }
 
 function render() {
@@ -443,7 +474,7 @@ function wireNext() { const n = $("#next"); if (n) n.onclick = () => { VIEW = nu
 function renderGrade(q, st) {
   const isCal = st.kind === "cal", isPeer = st.kind === "peer";
   const title = isCal ? `${q.id} · Exam ${st.label}` : isPeer ? `${q.id} · Classmate's paper ${st.label.slice(1)}` : `${q.id} · Your own answer`;
-  showPaper(isCal ? exam(st.label)[q.id].pages : isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id], title);
+  showPaper(isCal ? exam(st.label)[q.id].pages : isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id], title, CLASS.guide?.[q.id]);
   const draftKey = `fsg2d|${TEST}|${ME.period}|${ME.number}|${q.id}|${isCal || isPeer ? st.label : "own"}`;
   const picked = new Set(store.get(draftKey, sessionStorage) || []);
   const intro = isCal
@@ -452,11 +483,12 @@ function renderGrade(q, st) {
       : "This is a classmate's answer. Grade it carefully, the same way you graded the practice exams. Mr. C will compare your scoring with his.")
     : PF() ? "Now grade your own answer the same way you graded your classmates': check only the points your work actually shows. Three classmates are grading it too, and Mr. C will compare."
     : "Grade your own answer the same way you graded the practice exams: check only the points your work actually shows. Mr. C will compare your scores with his.";
+  const guideTip = CLASS.guide?.[q.id] ? ` Use <b>Scoring guide</b> above the paper (or press G) to flip to the full scoring guide and back.` : "";
   $("#main").innerHTML = `
     <h2 class="title">${esc(title)}</h2>
-    <div class="intro">${intro}</div>
+    <div class="intro">${intro}${guideTip}</div>
     <div class="box">${q.parts.map(p => `<div class="part"><h3>Part ${esc(p.label)}</h3>${p.points.map(x =>
-      `<div class="pt${picked.has(x.id) ? " on" : ""}" data-id="${esc(x.id)}" role="checkbox" aria-checked="${picked.has(x.id)}" tabindex="0"><div class="cb">✓</div><div class="txt"><span class="pid">${esc(x.id)}</span>${esc(x.criterion)}</div></div>`).join("")}</div>`).join("")}
+      `<div class="pt${picked.has(x.id) ? " on" : ""}" data-id="${esc(x.id)}" role="checkbox" aria-checked="${picked.has(x.id)}" tabindex="0"><div class="cb">✓</div><div class="txt">${x.short ? `<span class="pid">${esc(x.id)}</span><span class="short">${esc(x.short)}</span><details class="more"><summary>Full criterion ▸</summary><div class="full">${esc(x.criterion)}</div></details>` : `<span class="pid">${esc(x.id)}</span>${esc(x.criterion)}`}</div></div>`).join("")}</div>`).join("")}
       <div class="total"><span>Points checked</span><b id="tot">${picked.size} / ${q.total}</b></div>
     </div>
     ${isCal || isPeer ? "" : `<div class="box" style="padding:12px 14px"><label class="f" style="margin-top:0" for="note">Anything you want Mr. C to know? (optional)</label><textarea id="note" maxlength="500"></textarea></div>`}
@@ -470,7 +502,7 @@ function renderGrade(q, st) {
     store.set(draftKey, [...picked], sessionStorage);
   };
   $("#main").querySelectorAll(".pt").forEach(el => {
-    el.onclick = () => toggle(el);
+    el.onclick = e => { if (e.target.closest("details.more")) return; toggle(el); };
     el.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(el); } };
   });
   $("#lock").onclick = () => {
@@ -568,7 +600,7 @@ function renderOwnDone(q, cur, st) {
   const isPeer = st.kind === "peer";
   const o = isPeer ? ST.peer[st.label][q.id] : ST[q.id].own, mine = new Set(o.pts);
   const title = isPeer ? `${q.id} · Classmate's paper ${st.label.slice(1)}` : `${q.id} · Your own answer`;
-  showPaper(isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id], title);
+  showPaper(isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id], title, CLASS.guide?.[q.id]);
   $("#main").innerHTML = `
     <h2 class="title">${esc(title)}</h2>
     <div class="banner good">Locked in: you gave ${isPeer ? "this paper" : "yourself"} <b>${o.pts.length}/${q.total}</b>. Mr. C will compare this with his scoring.</div>
@@ -584,7 +616,7 @@ function renderFinished() {
   const waiting = DATA.sheet && queue().length;
   $("#main").innerHTML = `
     <h2 class="title">All done</h2>
-    <div class="banner good">${PF() ? `You've graded ${(ME.peer || []).length} classmates' papers and your own` : "You've finished the practice grading and graded your own"} ${DATA.questions.map(q => esc(q.id)).join(" and ")}. ${waiting ? "Keep this page open until it says “All results sent” at the top." : "Your results have gone to Mr. C."}</div>
+    <div class="banner good">${PF() ? `You've graded ${(ME.peer || []).length} classmates' papers and your own` : "You've finished the practice grading and graded your own"} ${DATA.questions.map(q => esc(q.id)).join(" and ")}. ${ME.demo ? "This was the demo, so nothing was sent." : waiting ? "Keep this page open until it says “All results sent” at the top." : "Your results have gone to Mr. C."}</div>
     <div class="intro">Your self-scores: ${DATA.questions.map(q => `${esc(q.id)} ${ST[q.id].own.pts.length}/${q.total}`).join(" · ")}. Click any step above to look back at it.</div>
     ${!PF() && DATA.sheet && (ME.peer || []).length && !peerSteps().length ? `<div class="intro">If Mr. C turns on classmate grading, it will show up here on its own.</div>` : ""}`;
   // Check every 20 s whether Mr. C has turned on (more) classmate grading.
@@ -597,6 +629,11 @@ $("#classCode").onkeydown = e => { if (e.key === "Enter") step1(); };
 $("#go2").onclick = step2;
 $("#back1").onclick = () => { $("#step2").style.display = "none"; $("#step1").style.display = "block"; $("#siMsg").textContent = ""; };
 $("#signOut").onclick = signOut;
+$("#vWork").onclick = () => flipPane("work");
+$("#vGuide").onclick = () => flipPane("guide");
+document.addEventListener("keydown", e => {
+  if ((e.key === "g" || e.key === "G") && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) flipPane(PANE.mode === "guide" ? "work" : "guide");
+});
 document.querySelectorAll("#paperPane [data-z]").forEach(b => b.onclick = () => { zoom = +b.dataset.z; applyZoom(); });
 window.addEventListener("online", flush);
 (async () => {
@@ -606,7 +643,7 @@ window.addEventListener("online", flush);
     try {
       const c = await unseal("C" + saved.code, DATA.classes);
       const me = c && await unseal("S" + saved.code + "|" + saved.num, DATA.records);
-      if (c && me) { CLASS = { ...c, code: saved.code }; ME = me; await startApp(); return; }
+      if (c && me) { useClass(c, saved.code); ME = me; await startApp(); return; }
     } catch {}
   }
   $("#classCode").focus();
