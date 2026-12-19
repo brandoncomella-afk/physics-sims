@@ -95,6 +95,15 @@
   .pt .cb { width: 30px; height: 30px; border-radius: 7px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: transparent; }
   .pt.on .cb { background: var(--good); border-color: var(--good); color: #fff; }
   .pt .txt { font-size: 14px; line-height: 1.45; padding-top: 4px; }
+  /* "Not sure" flag (peer-first tests): the student still decides, and Mr. C sees the flag */
+  .pt.has-q { grid-template-columns: 34px 1fr 34px; }
+  .pt .q { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px dashed var(--border); background: none; color: var(--dim); font-weight: 700; font-size: 15px; }
+  .pt .q:hover { border-color: var(--warn); color: var(--warn); background: none; }
+  .pt.unsure { box-shadow: inset 3px 0 0 var(--warn); }
+  .pt.unsure .q { background: var(--warn-bg); border: 2px solid var(--warn); color: var(--warn); }
+  .tag.u { background: var(--warn-bg); color: var(--warn); min-width: 22px; }
+  #pages .endmark { color: #eee; text-align: center; padding: 14px 8px 22px; font-size: 13px; }
+  .lockhint { color: var(--warn); font-weight: 600; }
   .pid { font-weight: 700; margin-right: 6px; }
   .pt .short { font-weight: 600; }
   .pt details.more { margin-top: 2px; }
@@ -193,6 +202,9 @@ const store = {
 
 let DATA = null, CLASS = null, ME = null, ST = null, VIEW = null, zoom = 1;
 let PEER = { on: false, count: 0 }, pollT = null;
+let CAL = false;   // peer-first tests: a calibration sample before the classmates' papers, switched on from the sheet's Settings tab
+const calName = l => (PF() ? "Sample " : "Exam ") + l;
+const splitPts = s => String(s || "").split(/\s+/).filter(Boolean);
 // "peer-first" tests (Unit 4 on): no practice exams; for each question, grade the classmates' papers, then your own.
 const PF = () => DATA?.flow === "peer-first";   // classmate grading, switched on from the sheet's Settings tab
 const pageUrls = new Map();
@@ -289,6 +301,8 @@ const diffOf = (qid, label) => Math.abs(ST[qid].cal[label].pts.length - mrcTotal
 function stepsFor(qid) {
   const s = ST[qid], out = [];
   if (PF()) {
+    // Calibration sample(s) first, while Mr. C has them on (one already done stays listed even after he turns it off).
+    for (const e of CLASS.calib || []) { const st = { q: qid, kind: "cal", label: e.label }; if (e[qid] && (CAL || isDone(st))) out.push(st); }
     (ME.peer || []).forEach((_, i) => out.push({ q: qid, kind: "peer", label: "P" + (i + 1) }));
     out.push({ q: qid, kind: "own" });
     return { out, maybeExtra: false };
@@ -354,19 +368,19 @@ function syncLabel() {
 }
 // What this student already turned in, from any device, so starting over somewhere else doesn't reset anything.
 async function pullProgress() {
-  if (ME.demo) { PEER = { on: true, count: 1 }; return; }
+  if (ME.demo) { PEER = { on: true, count: 1 }; CAL = true; return; }   // the demo always shows the calibration sample, if there is one
   if (!DATA.sheet) return;
   try {
     const p = new URLSearchParams({ action: "progress", test: TEST, period: ME.period, number: ME.number, token: ME.token });
     const j = await (await fetch(`${DATA.sheet}?${p}`)).json();
     if (!j.ok) return;
-    if (j.settings) PEER = { on: !!j.settings.peer, count: Math.max(0, Math.min(3, Number(j.settings.peerCount) || 0)) };
+    if (j.settings) { PEER = { on: !!j.settings.peer, count: Math.max(0, Math.min(3, Number(j.settings.peerCount) || 0)) }; CAL = !!j.settings.calib; }
     for (const ev of j.events || []) {
-      if (ev.kind === "peer") { const pts = String(ev.points || "").split(/\s+/).filter(Boolean); (ST.peer[ev.label] ||= {})[ev.question] ||= { pts, ts: ev.ts }; continue; }
+      if (ev.kind === "peer") { const pts = splitPts(ev.points); (ST.peer[ev.label] ||= {})[ev.question] ||= { pts, unsure: splitPts(ev.unsure), ts: ev.ts }; continue; }
       const s = ST[ev.question]; if (!s) continue;
       const pts = String(ev.points || "").split(/\s+/).filter(Boolean);
       if (ev.kind === "cal" && !s.cal[ev.label]) s.cal[ev.label] = { pts, ts: ev.ts };
-      if (ev.kind === "own" && !s.own) s.own = { pts, note: ev.note || "", ts: ev.ts };
+      if (ev.kind === "own" && !s.own) s.own = { pts, unsure: splitPts(ev.unsure), note: ev.note || "", ts: ev.ts };
       if (ev.kind === "unlock" && !s.unlocked) s.unlocked = ev.ts;
     }
     saveState();
@@ -388,7 +402,7 @@ async function startApp() {
 }
 function signOut() { store.del("fsg-signin-" + TEST, sessionStorage); location.reload(); }
 
-function stepLabel(st) { return st.kind === "cal" ? "Exam " + st.label : st.kind === "gate" ? "See Mr. C" : st.kind === "peer" ? `Paper ${st.label.slice(1)} ${st.q}` : "Your " + st.q; }
+function stepLabel(st) { return st.kind === "cal" ? calName(st.label) : st.kind === "gate" ? "See Mr. C" : st.kind === "peer" ? `Paper ${st.label.slice(1)} ${st.q}` : "Your " + st.q; }
 function renderSteps(cur, view) {
   const chips = [];
   for (const q of DATA.questions) {
@@ -417,10 +431,11 @@ function renderSteps(cur, view) {
 }
 
 // The left pane flips between the paper being graded and the full scoring guide for that question.
-const PANE = { work: null, guide: null, label: "", mode: "work", scroll: { work: 0, guide: 0 } };
-function showPaper(pages, label, guide) {
+// onEnd (grading steps only): called once the student has scrolled to the end of the last page of the work.
+const PANE = { work: null, guide: null, label: "", mode: "work", scroll: { work: 0, guide: 0 }, onEnd: null, io: null };
+function showPaper(pages, label, guide, onEnd) {
   const same = PANE.work === pages;
-  PANE.work = pages; PANE.label = label; PANE.guide = guide && guide.length ? guide : null;
+  PANE.work = pages; PANE.label = label; PANE.guide = guide && guide.length ? guide : null; PANE.onEnd = onEnd || null;
   if (!same) { PANE.mode = "work"; PANE.scroll = { work: 0, guide: 0 }; }
   if (!PANE.guide) PANE.mode = "work";
   $("#paperPane").classList.toggle("has-guide", !!PANE.guide);
@@ -432,16 +447,28 @@ async function drawPane() {
   $("#paperPane").classList.toggle("guide", guide);
   $("#vWork").classList.toggle("on", !guide); $("#vGuide").classList.toggle("on", guide);
   const label = guide ? "Scoring guide · " + PANE.label.split(" · ")[0] : PANE.label;
-  $("#paperLabel").textContent = label;
+  $("#paperLabel").textContent = guide ? label : `${label} · ${pages.length} page${pages.length === 1 ? "" : "s"}`;
   const box = $("#pages");
+  PANE.io?.disconnect(); PANE.io = null;
   const n = (showPaper.n = (showPaper.n || 0) + 1);
   box.innerHTML = '<div class="loading">Loading the pages…</div>';
   try {
     const urls = await Promise.all(pages.map(pageUrl));
     if (n !== showPaper.n) return;
-    box.innerHTML = urls.map((u, i) => `<img src="${u}" alt="${esc(label)}, page ${i + 1}">`).join("");
-    applyZoom();
+    box.innerHTML = urls.map((u, i) => `<img src="${u}" alt="${esc(label)}, page ${i + 1}">`).join("")
+      + (guide ? "" : `<div class="endmark" id="endmark">End of this answer (${urls.length} page${urls.length === 1 ? "" : "s"})</div>`);
+    applyZoom(); fitPane();
     $("#paperPane").scrollTop = PANE.scroll[PANE.mode] || 0;
+    if (!guide && PANE.onEnd) {
+      // Wait for the pages to have their real height, or the end marker would count as seen straight away.
+      await Promise.all([...box.querySelectorAll("img")].map(i => i.decode().catch(() => {})));
+      if (n !== showPaper.n || !$("#endmark")) return;
+      PANE.io = new IntersectionObserver(es => {
+        if (!es.some(e => e.isIntersecting) || PANE.mode !== "work") return;
+        PANE.io.disconnect(); const f = PANE.onEnd; PANE.onEnd = null; if (f) f();
+      }, { threshold: 0.6 });   // against the screen: works whether the pane or the whole page is what scrolls
+      PANE.io.observe($("#endmark"));
+    }
   } catch { if (n === showPaper.n) box.innerHTML = "<div class=\"loading\">The pages didn't load. Check your connection and reload.</div>"; }
 }
 function flipPane(mode) {
@@ -449,7 +476,7 @@ function flipPane(mode) {
   PANE.scroll[PANE.mode] = $("#paperPane").scrollTop;
   PANE.mode = mode; drawPane();
 }
-function hidePaper() { PANE.work = null; showPaper.n = (showPaper.n || 0) + 1; document.body.classList.remove("with-paper"); $("#pages").innerHTML = ""; }
+function hidePaper() { PANE.work = null; PANE.onEnd = null; PANE.io?.disconnect(); showPaper.n = (showPaper.n || 0) + 1; document.body.classList.remove("with-paper"); $("#pages").innerHTML = ""; }
 function applyZoom() { $("#pages").querySelectorAll("img").forEach(i => i.style.width = (zoom * 100) + "%"); }
 
 function render() {
@@ -466,48 +493,71 @@ function render() {
 }
 function nextButton(cur) {
   if (!cur) return `<button class="primary" id="next">Finish →</button>`;
-  const t = cur.kind === "cal" ? `Next: ${cur.q} Exam ${cur.label}` : cur.kind === "gate" ? "Next" : cur.kind === "peer" ? `Next: classmate's paper ${cur.label.slice(1)}, ${cur.q}` : `Next: grade your own ${cur.q}`;
+  const t = cur.kind === "cal" ? `Next: ${cur.q} ${calName(cur.label)}` : cur.kind === "gate" ? "Next" : cur.kind === "peer" ? `Next: classmate's paper ${cur.label.slice(1)}, ${cur.q}` : `Next: grade your own ${cur.q}`;
   return `<button class="primary" id="next">${esc(t)} →</button>`;
 }
 function wireNext() { const n = $("#next"); if (n) n.onclick = () => { VIEW = null; render(); }; }
 
 function renderGrade(q, st) {
   const isCal = st.kind === "cal", isPeer = st.kind === "peer";
-  const title = isCal ? `${q.id} · Exam ${st.label}` : isPeer ? `${q.id} · Classmate's paper ${st.label.slice(1)}` : `${q.id} · Your own answer`;
-  showPaper(isCal ? exam(st.label)[q.id].pages : isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id], title, CLASS.guide?.[q.id]);
+  const title = isCal ? `${q.id} · ${calName(st.label)}` : isPeer ? `${q.id} · Classmate's paper ${st.label.slice(1)}` : `${q.id} · Your own answer`;
   const draftKey = `fsg2d|${TEST}|${ME.period}|${ME.number}|${q.id}|${isCal || isPeer ? st.label : "own"}`;
-  const picked = new Set(store.get(draftKey, sessionStorage) || []);
+  const draft = store.get(draftKey, sessionStorage);
+  const picked = new Set(Array.isArray(draft) ? draft : draft?.pts || []), unsure = new Set(draft?.unsure || []);
+  const saveDraft = () => store.set(draftKey, { pts: [...picked], unsure: [...unsure] }, sessionStorage);
+  const askUnsure = PF() && !isCal;
+  // Like the AP reading: no locking in until the whole answer, extra pages included, has been scrolled through.
+  const pages = isCal ? exam(st.label)[q.id].pages : isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id];
+  let seen = !!store.get(draftKey + "|seen", sessionStorage);
+  const lockState = () => {
+    const b = $("#lock"); if (!b) return;
+    b.disabled = !seen;
+    $("#lockHint").innerHTML = seen ? "You can't change your scores after you lock in."
+      : `<span class="lockhint">Scroll through the whole answer (all ${pages.length} page${pages.length === 1 ? "" : "s"}, down to “End of this answer”) before you lock in.</span>`;
+  };
+  showPaper(pages, title, CLASS.guide?.[q.id], seen ? null : () => { seen = true; store.set(draftKey + "|seen", true, sessionStorage); lockState(); });
   const intro = isCal
-    ? "This answer is from a student in another class. Check every point the work earns, using the criteria below. After you lock in, you'll see how your scoring compares with Mr. C's."
+    ? (PF() ? "Practice first. Mr. C has already scored this sample answer. Check every point the work earns, using the criteria below. After you lock in, you'll see Mr. C's score for each point and why, before you grade your classmates."
+      : "This answer is from a student in another class. Check every point the work earns, using the criteria below. After you lock in, you'll see how your scoring compares with Mr. C's.")
     : isPeer ? (PF() ? "This is a classmate's answer (the name is hidden). Check every point the work actually earns, using the criteria below. Three other students grade this same paper, and Mr. C will compare everyone's scoring."
       : "This is a classmate's answer. Grade it carefully, the same way you graded the practice exams. Mr. C will compare your scoring with his.")
     : PF() ? "Now grade your own answer the same way you graded your classmates': check only the points your work actually shows. Three classmates are grading it too, and Mr. C will compare."
     : "Grade your own answer the same way you graded the practice exams: check only the points your work actually shows. Mr. C will compare your scores with his.";
-  const guideTip = CLASS.guide?.[q.id] ? ` Use <b>Scoring guide</b> above the paper (or press G) to flip to the full scoring guide and back.` : "";
+  const guideTip = (CLASS.guide?.[q.id] ? ` Use <b>Scoring guide</b> above the paper (or press G) to flip to the full scoring guide and back.` : "")
+    + (askUnsure ? ` Not sure about a point? Make your best call, then tap <b>?</b> next to it to flag it for Mr. C.` : "");
   $("#main").innerHTML = `
     <h2 class="title">${esc(title)}</h2>
     <div class="intro">${intro}${guideTip}</div>
     <div class="box">${q.parts.map(p => `<div class="part"><h3>Part ${esc(p.label)}</h3>${p.points.map(x =>
-      `<div class="pt${picked.has(x.id) ? " on" : ""}" data-id="${esc(x.id)}" role="checkbox" aria-checked="${picked.has(x.id)}" tabindex="0"><div class="cb">✓</div><div class="txt">${x.short ? `<span class="pid">${esc(x.id)}</span><span class="short">${esc(x.short)}</span><details class="more"><summary>Full criterion ▸</summary><div class="full">${esc(x.criterion)}</div></details>` : `<span class="pid">${esc(x.id)}</span>${esc(x.criterion)}`}</div></div>`).join("")}</div>`).join("")}
+      `<div class="pt${picked.has(x.id) ? " on" : ""}${askUnsure ? " has-q" : ""}${unsure.has(x.id) ? " unsure" : ""}" data-id="${esc(x.id)}" role="checkbox" aria-checked="${picked.has(x.id)}" tabindex="0"><div class="cb">✓</div><div class="txt">${x.short ? `<span class="pid">${esc(x.id)}</span><span class="short">${esc(x.short)}</span><details class="more"><summary>Full criterion ▸</summary><div class="full">${esc(x.criterion)}</div></details>` : `<span class="pid">${esc(x.id)}</span>${esc(x.criterion)}`}</div>${askUnsure ? `<button class="q" title="Not sure: flag ${esc(x.id)} for Mr. C" aria-label="Not sure about ${esc(x.id)}" aria-pressed="${unsure.has(x.id)}">?</button>` : ""}</div>`).join("")}</div>`).join("")}
       <div class="total"><span>Points checked</span><b id="tot">${picked.size} / ${q.total}</b></div>
     </div>
     ${isCal || isPeer ? "" : `<div class="box" style="padding:12px 14px"><label class="f" style="margin-top:0" for="note">Anything you want Mr. C to know? (optional)</label><textarea id="note" maxlength="500"></textarea></div>`}
-    <div class="actions"><button class="primary" id="lock">Lock in ${esc(isCal ? "Exam " + st.label : isPeer ? "this paper" : "my score")}</button></div>
-    <div class="intro" style="margin-top:8px">You can't change your scores after you lock in.</div>`;
+    <div class="actions"><button class="primary" id="lock">Lock in ${esc(isCal ? calName(st.label) : isPeer ? "this paper" : "my score")}</button></div>
+    <div class="intro" style="margin-top:8px" id="lockHint"></div>`;
+  lockState();
   const toggle = el => {
     const id = el.dataset.id;
     picked.has(id) ? picked.delete(id) : picked.add(id);
     el.classList.toggle("on", picked.has(id)); el.setAttribute("aria-checked", picked.has(id));
     $("#tot").textContent = `${picked.size} / ${q.total}`;
-    store.set(draftKey, [...picked], sessionStorage);
+    saveDraft();
   };
   $("#main").querySelectorAll(".pt").forEach(el => {
-    el.onclick = e => { if (e.target.closest("details.more")) return; toggle(el); };
-    el.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(el); } };
+    el.onclick = e => { if (e.target.closest("details.more, .q")) return; toggle(el); };
+    el.onkeydown = e => { if (e.target.closest(".q")) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(el); } };
+  });
+  $("#main").querySelectorAll(".pt .q").forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const el = b.closest(".pt"), id = el.dataset.id;
+    unsure.has(id) ? unsure.delete(id) : unsure.add(id);
+    el.classList.toggle("unsure", unsure.has(id)); b.setAttribute("aria-pressed", unsure.has(id));
+    saveDraft();
   });
   $("#lock").onclick = () => {
-    const ids = allPts(q), pts = ids.filter(id => picked.has(id));
-    if (!confirm(`Lock in ${pts.length}/${q.total} for ${isCal ? "Exam " + st.label : isPeer ? "this paper's " + q.id : "your own " + q.id}? You can't change it after this.`)) return;
+    if (!seen) return;
+    const ids = allPts(q), pts = ids.filter(id => picked.has(id)), flags = askUnsure ? ids.filter(id => unsure.has(id)) : [];
+    if (!confirm(`Lock in ${pts.length}/${q.total} for ${isCal ? calName(st.label) : isPeer ? "this paper's " + q.id : "your own " + q.id}${flags.length ? ` (${flags.length} point${flags.length === 1 ? "" : "s"} flagged “not sure”)` : ""}? You can't change it after this.`)) return;
     const ts = new Date().toISOString();
     if (isCal) {
       ST[q.id].cal[st.label] = { pts, ts };
@@ -516,14 +566,14 @@ function renderGrade(q, st) {
         mrcPoints: ids.filter(id => mrc[id]).join(" "), mrcTotal: mrcTotal(q.id, st.label),
         matched: ids.filter(id => picked.has(id) === !!mrc[id]).length });
     } else if (isPeer) {
-      (ST.peer[st.label] ||= {})[q.id] = { pts, ts };
-      report({ kind: "peer", question: q.id, label: st.label, points: pts.join(" "), total: pts.length, outOf: q.total });
+      (ST.peer[st.label] ||= {})[q.id] = { pts, unsure: flags, ts };
+      report({ kind: "peer", question: q.id, label: st.label, points: pts.join(" "), total: pts.length, outOf: q.total, unsure: flags.join(" ") });
     } else {
       const note = ($("#note").value || "").trim();
-      ST[q.id].own = { pts, note, ts };
-      report({ kind: "own", question: q.id, label: "Own", points: pts.join(" "), total: pts.length, outOf: q.total, note });
+      ST[q.id].own = { pts, unsure: flags, note, ts };
+      report({ kind: "own", question: q.id, label: "Own", points: pts.join(" "), total: pts.length, outOf: q.total, note, unsure: flags.join(" ") });
     }
-    store.del(draftKey, sessionStorage);
+    store.del(draftKey, sessionStorage); store.del(draftKey + "|seen", sessionStorage);
     saveState();
     VIEW = { ...st };
     render();
@@ -532,7 +582,7 @@ function renderGrade(q, st) {
 
 function renderCompare(q, label, cur) {
   const ex = exam(label)[q.id], mine = new Set(ST[q.id].cal[label].pts);
-  showPaper(ex.pages, `${q.id} · Exam ${label}`);
+  showPaper(ex.pages, `${q.id} · ${calName(label)}`);
   const ids = allPts(q), my = mine.size, mrc = mrcTotal(q.id, label);
   const matched = ids.filter(id => mine.has(id) === !!ex.pts[id]).length;
   const d = my - mrc, off = Math.abs(d) >= OFF_BY;
@@ -543,13 +593,13 @@ function renderCompare(q, label, cur) {
     return `<details class="${a !== b ? "miss" : ""}"${a !== b ? " open" : ""}><summary><span><span class="pid">${esc(x.id)}</span>${esc(x.criterion)}</span>${tag(a)}${tag(b)}<span class="arrow">▶</span></summary><div class="why"><b>Why:</b> ${esc(ex.why[x.id] || "")}</div></details>`;
   }).join("")}</div>`).join("");
   let banner;
-  if (label === "C" && off) banner = `<div class="banner warn">Your total was ${howFar}. Read the reasons for the points you scored differently. Next you'll grade two more practice exams, D and E.</div>`;
-  else if (label === "E" && off) banner = `<div class="banner bad">Your total is still ${howFar}. <b>Talk to Mr. C before you grade your own ${esc(q.id)}.</b> He'll go over the practice exams with you.</div>`;
-  else if (off) banner = `<div class="banner warn">Your total was ${howFar}. Open the points marked in yellow to see why.</div>`;
+  if (!PF() && label === "C" && off) banner = `<div class="banner warn">Your total was ${howFar}. Read the reasons for the points you scored differently. Next you'll grade two more practice exams, D and E.</div>`;
+  else if (!PF() && label === "E" && off) banner = `<div class="banner bad">Your total is still ${howFar}. <b>Talk to Mr. C before you grade your own ${esc(q.id)}.</b> He'll go over the practice exams with you.</div>`;
+  else if (off) banner = `<div class="banner warn">Your total was ${howFar}. Open the points marked in yellow to see why${PF() ? ", and keep those in mind when you grade your classmates" : ""}.</div>`;
   else if (matched === ids.length) banner = `<div class="banner good">You matched Mr. C on every point.</div>`;
   else banner = `<div class="banner good">Your total was within ${OFF_BY - 1} points of Mr. C's. The points in yellow are where you scored differently.</div>`;
   $("#main").innerHTML = `
-    <h2 class="title">${esc(q.id)} · Exam ${esc(label)}: you vs. Mr. C</h2>
+    <h2 class="title">${esc(q.id)} · ${esc(calName(label))}: you vs. Mr. C</h2>
     <div class="intro">Click any point to see the reason for Mr. C's score. Points you scored differently are open and marked in yellow.</div>
     <div class="sumrow">
       <div class="stat"><div class="k">You</div><div class="v">${my}/${q.total}</div></div>
@@ -598,14 +648,14 @@ function renderGate(q) {
 
 function renderOwnDone(q, cur, st) {
   const isPeer = st.kind === "peer";
-  const o = isPeer ? ST.peer[st.label][q.id] : ST[q.id].own, mine = new Set(o.pts);
+  const o = isPeer ? ST.peer[st.label][q.id] : ST[q.id].own, mine = new Set(o.pts), flagged = new Set(o.unsure || []);
   const title = isPeer ? `${q.id} · Classmate's paper ${st.label.slice(1)}` : `${q.id} · Your own answer`;
   showPaper(isPeer ? ME.peer[+st.label.slice(1) - 1][q.id] : ME.own[q.id], title, CLASS.guide?.[q.id]);
   $("#main").innerHTML = `
     <h2 class="title">${esc(title)}</h2>
-    <div class="banner good">Locked in: you gave ${isPeer ? "this paper" : "yourself"} <b>${o.pts.length}/${q.total}</b>. Mr. C will compare this with his scoring.</div>
+    <div class="banner good">Locked in: you gave ${isPeer ? "this paper" : "yourself"} <b>${o.pts.length}/${q.total}</b>. Mr. C will compare this with his scoring.${flagged.size ? ` You flagged ${flagged.size} point${flagged.size === 1 ? "" : "s"} as “not sure” (marked ?), so he'll take a look at ${flagged.size === 1 ? "it" : "them"}.` : ""}</div>
     <div class="box">${q.parts.map(p => `<div class="part"><h3>Part ${esc(p.label)}</h3>${p.points.map(x =>
-      `<div class="own-row"><span class="tag ${mine.has(x.id) ? "y" : "n"}">${mine.has(x.id) ? "✓" : "✗"}</span><span><span class="pid">${esc(x.id)}</span>${esc(x.criterion)}</span></div>`).join("")}</div>`).join("")}</div>
+      `<div class="own-row"><span class="tag ${mine.has(x.id) ? "y" : "n"}">${mine.has(x.id) ? "✓" : "✗"}</span>${flagged.size ? `<span class="tag ${flagged.has(x.id) ? "u" : ""}" style="min-width:22px">${flagged.has(x.id) ? "?" : ""}</span>` : ""}<span><span class="pid">${esc(x.id)}</span>${esc(x.criterion)}</span></div>`).join("")}</div>`).join("")}</div>
     ${o.note ? `<div class="intro"><b>Your note:</b> ${esc(o.note)}</div>` : ""}
     <div class="actions">${nextButton(cur)}</div>`;
   wireNext();
@@ -636,6 +686,15 @@ document.addEventListener("keydown", e => {
 });
 document.querySelectorAll("#paperPane [data-z]").forEach(b => b.onclick = () => { zoom = +b.dataset.z; applyZoom(); });
 window.addEventListener("online", flush);
+// Side-by-side layout: the paper pane fills the screen below wherever its top is, so the end of the last page can always be reached.
+function fitPane() {
+  const p = $("#paperPane");
+  if (!document.body.classList.contains("with-paper") || matchMedia("(max-width: 900px)").matches) { p.style.height = ""; return; }
+  p.style.height = Math.max(200, innerHeight - Math.max(0, p.getBoundingClientRect().top)) + "px";
+}
+addEventListener("scroll", fitPane, { passive: true });
+addEventListener("resize", fitPane);
+new MutationObserver(fitPane).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 (async () => {
   try { await loadData(); } catch (e) { $("#siMsg").textContent = e.message; return; }
   const saved = store.get("fsg-signin-" + TEST, sessionStorage);   // a reload in the same tab skips the sign-in
